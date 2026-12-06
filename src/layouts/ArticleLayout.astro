@@ -1,0 +1,192 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import TableOfContents from '../components/TableOfContents.astro';
+import { SITE } from '../data/site';
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface RelatedItem {
+  slug: string;
+  title: string;
+  category: string;
+  readingTime: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  pubDate: Date;
+  updatedDate?: Date;
+  category: string;
+  series?: string;
+  part?: number;
+  difficulty?: string;
+  readingTime: string;
+  tags: string[];
+  mediumUrl?: string;
+  coverImage?: string;
+  headings: Heading[];
+  related?: RelatedItem[];
+  backHref?: string;
+  backLabel?: string;
+}
+
+const {
+  title,
+  description,
+  pubDate,
+  updatedDate,
+  category,
+  series,
+  part,
+  difficulty,
+  readingTime,
+  tags,
+  mediumUrl,
+  coverImage,
+  headings,
+  related = [],
+  backHref = '/blog/',
+  backLabel = 'Back to Blog',
+} = Astro.props;
+
+const formattedDate = pubDate.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  image={coverImage}
+  type="article"
+  pubDate={pubDate}
+  updatedDate={updatedDate}
+  tags={tags}
+  schemaType="TechArticle"
+>
+  <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 font-mono text-xs text-[#8B949E]">
+    <a href="/" class="hover:text-[#39FF88]">~</a>
+    <span aria-hidden="true">/</span>
+    <a href={backHref} class="hover:text-[#39FF88]">{backLabel.replace('Back to ', '')}</a>
+    <span aria-hidden="true">/</span>
+    <span class="truncate text-[#E5E7EB]">{title}</span>
+  </nav>
+
+  <header class="mb-10 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
+    <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+      <span class="rounded border border-[#39FF88]/40 bg-[#39FF88]/10 px-2.5 py-0.5 text-[#39FF88]">
+        {category}
+      </span>
+      {
+        series && (
+          <span class="rounded border border-[#36D6E8]/40 bg-[#36D6E8]/10 px-2.5 py-0.5 text-[#36D6E8]">
+            {series}{part !== undefined ? ` · Part ${part}` : ''}
+          </span>
+        )
+      }
+      {
+        difficulty && (
+          <span class="rounded border border-[#263241] bg-[#111923] px-2.5 py-0.5 uppercase text-[#8B949E]">
+            {difficulty}
+          </span>
+        )
+      }
+    </div>
+
+    <h1 class="mt-4 text-2xl font-bold leading-tight tracking-tight text-[#E5E7EB] sm:text-4xl">
+      {title}
+    </h1>
+
+    <p class="mt-3 max-w-3xl text-base leading-relaxed text-[#8B949E]">
+      {description}
+    </p>
+
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#263241] pt-4 font-mono text-xs text-[#8B949E]">
+      <div class="flex flex-wrap items-center gap-4">
+        <span>By <strong class="text-[#E5E7EB]">{SITE.name}</strong></span>
+        <span>·</span>
+        <time datetime={pubDate.toISOString()}>{formattedDate}</time>
+        <span>·</span>
+        <span class="text-[#36D6E8]">{readingTime}</span>
+      </div>
+
+      {
+        mediumUrl && (
+          <a
+            href={mediumUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded border border-[#263241] bg-[#111923] px-3 py-1 text-[#E5E7EB] transition-colors hover:border-[#39FF88] hover:text-[#39FF88]"
+          >
+            Also published on Medium ↗
+          </a>
+        )
+      }
+    </div>
+
+    {
+      tags.length > 0 && (
+        <div class="mt-4 flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <a
+              href={`/blog/?tag=${encodeURIComponent(tag)}`}
+              class="rounded border border-[#263241] bg-[#111923] px-2 py-0.5 font-mono text-[11px] text-[#8B949E] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </header>
+
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <article class="prose-cyber min-w-0">
+      <slot />
+    </article>
+
+    <div class="space-y-6 lg:sticky lg:top-24 lg:self-start">
+      <TableOfContents headings={headings} />
+
+      <div class="rounded-lg border border-[#263241] bg-[#0D121A] p-4 font-mono text-xs">
+        <p class="font-semibold uppercase tracking-wider text-[#36D6E8]">Research Context</p>
+        <p class="mt-2 leading-relaxed text-[#8B949E]">
+          Published strictly for defensive awareness, systems internals education, and authorized security testing.
+        </p>
+        <a href={backHref} class="mt-3 inline-block text-[#39FF88] hover:underline">
+          &lt;- {backLabel}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {
+    related.length > 0 && (
+      <section class="mt-16 border-t border-[#263241] pt-10">
+        <h2 class="font-mono text-sm font-semibold uppercase tracking-wider text-[#39FF88]">
+          Related Research &amp; Articles
+        </h2>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {related.map((item) => (
+            <a
+              href={`/blog/${item.slug}/`}
+              class="rounded-xl border border-[#263241] bg-[#111923] p-4 transition-colors hover:border-[#36D6E8]"
+            >
+              <p class="font-mono text-[11px] text-[#36D6E8]">
+                {item.category} · {item.readingTime}
+              </p>
+              <h3 class="mt-2 text-sm font-semibold text-[#E5E7EB]">{item.title}</h3>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+</BaseLayout>

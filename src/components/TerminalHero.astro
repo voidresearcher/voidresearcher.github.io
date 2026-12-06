@@ -1,0 +1,80 @@
+---
+import { SITE } from '../data/site';
+---
+
+<div class="relative overflow-hidden rounded-xl border border-[#263241] bg-[#0D121A] shadow-2xl">
+  <!-- Window chrome -->
+  <div class="flex items-center justify-between border-b border-[#263241] bg-[#111923] px-4 py-2.5">
+    <div class="flex items-center gap-2" aria-hidden="true">
+      <span class="h-2.5 w-2.5 rounded-full bg-[#263241]"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[#263241]"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[#39FF88]/70"></span>
+    </div>
+    <span class="font-mono text-[11px] text-[#8B949E]">research-session — zsh</span>
+    <span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#39FF88]">
+      <span class="h-1.5 w-1.5 rounded-full bg-[#39FF88] animate-status-dot" aria-hidden="true"></span>
+      READY
+    </span>
+  </div>
+
+  <!-- Terminal body -->
+  <div class="terminal-scanlines space-y-3.5 p-5 font-mono text-xs leading-relaxed sm:p-6 sm:text-[13px]">
+    <div>
+      <p class="text-[#8B949E]">
+        <span class="text-[#39FF88]">$</span> whoami
+      </p>
+      <p class="mt-0.5 text-[#E5E7EB]" data-type-line>{SITE.name}</p>
+    </div>
+
+    <div>
+      <p class="text-[#8B949E]">
+        <span class="text-[#39FF88]">$</span> specialization
+      </p>
+      <p class="mt-0.5 text-[#36D6E8]" data-type-line>{SITE.specialization}</p>
+    </div>
+
+    <div>
+      <p class="text-[#8B949E]">
+        <span class="text-[#39FF88]">$</span> interests
+      </p>
+      <p class="mt-0.5 text-[#E5E7EB]">
+        Windows Internals <span class="text-[#263241]">|</span> Active Directory <span class="text-[#263241]">|</span> Security Tooling <span class="text-[#263241]">|</span> Kernel Telemetry
+      </p>
+    </div>
+
+    <div>
+      <p class="text-[#8B949E]">
+        <span class="text-[#39FF88]">$</span> education
+      </p>
+      <p class="mt-0.5 text-[#8B949E]">
+        {SITE.academic.degree} · {SITE.academic.institution} ({SITE.academic.period})
+      </p>
+    </div>
+
+    <div class="pt-1 text-[#8B949E]">
+      <span class="text-[#39FF88]">$</span> <span class="inline-block h-3.5 w-2 translate-y-0.5 bg-[#39FF88] animate-cursor" aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!prefersReduced) {
+    const lines = document.querySelectorAll<HTMLElement>('[data-type-line]');
+    lines.forEach((el, idx) => {
+      const fullText = el.textContent ?? '';
+      el.textContent = '';
+      let i = 0;
+      const delay = idx * 320;
+      setTimeout(() => {
+        const timer = setInterval(() => {
+          i += 1;
+          el.textContent = fullText.slice(0, i);
+          if (i >= fullText.length) {
+            clearInterval(timer);
+          }
+        }, 22);
+      }, delay);
+    });
+  }
+</script>

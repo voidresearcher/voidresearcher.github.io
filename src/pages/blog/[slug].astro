@@ -1,0 +1,53 @@
+---
+import { getCollection, render } from 'astro:content';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import { estimateReadingTime } from '../../data/site';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post, allPosts: posts },
+  }));
+}
+
+const { post, allPosts } = Astro.props;
+const { Content, headings } = await render(post);
+const readingTime = estimateReadingTime(post.body ?? '');
+
+const related = allPosts
+  .filter((p) => p.id !== post.id)
+  .map((p) => ({
+    post: p,
+    score:
+      (p.data.category === post.data.category ? 2 : 0) +
+      p.data.tags.filter((t) => post.data.tags.includes(t)).length,
+  }))
+  .sort((a, b) => b.score - a.score || b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf())
+  .slice(0, 3)
+  .map((item) => ({
+    slug: item.post.id,
+    title: item.post.data.title,
+    category: item.post.data.category,
+    readingTime: estimateReadingTime(item.post.body ?? ''),
+  }));
+---
+
+<ArticleLayout
+  title={post.data.title}
+  description={post.data.description}
+  pubDate={post.data.pubDate}
+  updatedDate={post.data.updatedDate}
+  category={post.data.category}
+  series={post.data.series}
+  part={post.data.part}
+  difficulty={post.data.difficulty}
+  readingTime={readingTime}
+  tags={post.data.tags}
+  mediumUrl={post.data.mediumUrl}
+  coverImage={post.data.coverImage}
+  headings={headings}
+  related={related}
+>
+  <Content />
+</ArticleLayout>

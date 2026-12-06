@@ -1,0 +1,46 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  pubDate?: Date;
+  updatedDate?: Date;
+  tags?: string[];
+  noindex?: boolean;
+  schemaType?: 'WebSite' | 'Person' | 'TechArticle' | 'SoftwareSourceCode';
+  repoUrl?: string;
+}
+
+const props = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <BaseHead {...props} />
+  </head>
+  <body class="relative min-h-screen bg-[#080B10] text-[#E5E7EB] antialiased">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-[#39FF88] focus:bg-[#0D121A] focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:text-[#39FF88]"
+    >
+      Skip to content
+    </a>
+
+    <div class="pointer-events-none fixed inset-0 -z-10 bg-cyber-grid opacity-45" aria-hidden="true"></div>
+    <div class="pointer-events-none fixed inset-0 -z-10 bg-cyber-radial" aria-hidden="true"></div>
+
+    <Header />
+
+    <main id="main-content" class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <slot />
+    </main>
+
+    <Footer />
+  </body>
+</html>

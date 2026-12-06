@@ -1,0 +1,86 @@
+---
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  slug: string;
+  title: string;
+  description: string;
+  status: string;
+  categories: string[];
+  technologies: string[];
+  github?: string;
+  ownership?: string;
+}
+
+const {
+  slug,
+  title,
+  description,
+  status,
+  categories,
+  technologies,
+  github,
+  ownership,
+} = Astro.props;
+---
+
+<article
+  data-project-card
+  data-categories={categories.join('|')}
+  class="group flex h-full flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#39FF88]/60 hover:bg-[#111923]/95"
+>
+  <div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <StatusBadge status={status} />
+      {ownership && (
+        <span class="font-mono text-[11px] text-[#8B949E]">{ownership}</span>
+      )}
+    </div>
+
+    <h3 class="mt-4 text-lg font-bold tracking-tight text-[#E5E7EB] transition-colors group-hover:text-[#39FF88]">
+      <a href={`/projects/${slug}/`} class="focus:outline-none">
+        {title}
+      </a>
+    </h3>
+
+    <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">
+      {description}
+    </p>
+
+    <div class="mt-4 flex flex-wrap gap-1.5">
+      {
+        technologies.slice(0, 6).map((tech) => (
+          <span class="rounded border border-[#263241] bg-[#0D121A] px-2 py-0.5 font-mono text-[11px] text-[#36D6E8]">
+            {tech}
+          </span>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="mt-5 flex items-center justify-between border-t border-[#263241] pt-4 font-mono text-xs">
+    <a
+      href={`/projects/${slug}/`}
+      class="inline-flex items-center gap-1.5 text-[#39FF88] transition-colors hover:text-[#36D6E8]"
+    >
+      <span>Architecture &amp; Details</span>
+      <span aria-hidden="true">-&gt;</span>
+    </a>
+
+    {
+      github ? (
+        <a
+          href={github}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[#8B949E] transition-colors hover:text-[#E5E7EB]"
+          aria-label={`View ${title} source code on GitHub`}
+        >
+          GitHub ↗
+        </a>
+      ) : (
+        <span class="text-[#8B949E]/70">No public repo</span>
+      )
+    }
+  </div>
+</article>

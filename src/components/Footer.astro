@@ -1,0 +1,87 @@
+---
+import { NAV_LINKS, SITE } from '../data/site';
+---
+
+<footer class="mt-20 border-t border-[#263241] bg-[#0D121A]/80">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div class="grid gap-8 md:grid-cols-3">
+      <div>
+        <div class="flex items-center gap-2 font-mono text-sm font-semibold text-[#E5E7EB]">
+          <span class="inline-block h-2 w-2 rounded-full bg-[#39FF88] animate-status-dot" aria-hidden="true"></span>
+          <span>{SITE.name}</span>
+        </div>
+        <p class="mt-3 text-sm leading-relaxed text-[#8B949E]">
+          {SITE.specialization}. Independent security tooling, Windows internals, and isolated lab research.
+        </p>
+        <p class="mt-2 font-mono text-xs text-[#8B949E]">
+          {SITE.academic.degree} · {SITE.academic.institution} ({SITE.academic.period})
+        </p>
+      </div>
+
+      <div>
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#36D6E8]">
+          Navigation
+        </h2>
+        <ul class="mt-3 grid grid-cols-2 gap-y-2 text-sm">
+          {
+            NAV_LINKS.map((link) => (
+              <li>
+                <a href={link.href} class="text-[#8B949E] transition-colors hover:text-[#39FF88]">
+                  {link.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#36D6E8]">
+          Verified Channels & Feeds
+        </h2>
+        <ul class="mt-3 space-y-2 font-mono text-xs">
+          <li>
+            <a
+              href={SITE.links.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8B949E] transition-colors hover:text-[#39FF88]"
+            >
+              github.com/Nimesh-Nakum ↗
+            </a>
+          </li>
+          <li>
+            <a
+              href={SITE.links.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8B949E] transition-colors hover:text-[#39FF88]"
+            >
+              linkedin.com/in/nimesh-nakum ↗
+            </a>
+          </li>
+          <li>
+            <a
+              href={SITE.links.medium}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#8B949E] transition-colors hover:text-[#39FF88]"
+            >
+              medium.com/@nimeshnakum3 ↗
+            </a>
+          </li>
+          <li class="flex items-center gap-3 pt-1">
+            <a href="/rss.xml" class="text-[#36D6E8] hover:text-[#39FF88]">RSS Feed</a>
+            <span class="text-[#263241]">|</span>
+            <a href="/sitemap-index.xml" class="text-[#36D6E8] hover:text-[#39FF88]">Sitemap</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-[#263241] pt-6 font-mono text-xs text-[#8B949E] sm:flex-row sm:items-center">
+      <p>All offensive research and tooling are documented strictly for authorized security testing and education.</p>
+      <p>&copy; {new Date().getFullYear()} {SITE.name}</p>
+    </div>
+  </div>
+</footer>

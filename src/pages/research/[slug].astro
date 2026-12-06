@@ -1,0 +1,85 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
+
+export async function getStaticPaths() {
+  const notes = await getCollection('research');
+  return notes.map((note) => ({
+    params: { slug: note.id },
+    props: { note },
+  }));
+}
+
+const { note } = Astro.props;
+const { Content, headings } = await render(note);
+const { title, description, pubDate, category, status, tags, relatedRepo, relatedArticle } = note.data;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  type="article"
+  pubDate={pubDate}
+  tags={tags}
+  schemaType="TechArticle"
+>
+  <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 font-mono text-xs text-[#8B949E]">
+    <a href="/" class="hover:text-[#39FF88]">~</a>
+    <span aria-hidden="true">/</span>
+    <a href="/research/" class="hover:text-[#39FF88]">Research</a>
+    <span aria-hidden="true">/</span>
+    <span class="truncate text-[#E5E7EB]">{title}</span>
+  </nav>
+
+  <header class="mb-10 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="rounded border border-[#36D6E8]/40 bg-[#36D6E8]/10 px-2.5 py-0.5 font-mono text-xs text-[#36D6E8]">
+        {category}
+      </span>
+      <StatusBadge status={status} />
+    </div>
+
+    <h1 class="mt-4 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">{title}</h1>
+    <p class="mt-3 max-w-3xl text-base leading-relaxed text-[#8B949E]">{description}</p>
+
+    <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-[#263241] pt-4 font-mono text-xs">
+      {
+        relatedRepo && (
+          <a
+            href={relatedRepo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded border border-[#263241] bg-[#111923] px-3 py-1.5 text-[#39FF88] hover:border-[#39FF88]"
+          >
+            Linked Repository ↗
+          </a>
+        )
+      }
+      {
+        relatedArticle && (
+          <a
+            href={relatedArticle}
+            class="rounded border border-[#263241] bg-[#111923] px-3 py-1.5 text-[#36D6E8] hover:border-[#36D6E8]"
+          >
+            Full Technical Article -&gt;
+          </a>
+        )
+      }
+    </div>
+  </header>
+
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <article class="prose-cyber min-w-0">
+      <Content />
+    </article>
+
+    <div class="space-y-6 lg:sticky lg:top-24 lg:self-start">
+      <TableOfContents headings={headings} />
+      <div class="rounded-lg border border-[#263241] bg-[#0D121A] p-4 font-mono text-xs">
+        <a href="/research/" class="text-[#39FF88] hover:underline">&lt;- Back to Research Index</a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

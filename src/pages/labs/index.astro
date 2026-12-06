@@ -1,0 +1,182 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import { LAB_ENVIRONMENTS } from '../../data/labs';
+
+const categories = Array.from(new Set(LAB_ENVIRONMENTS.map((l) => l.category)));
+---
+
+<BaseLayout
+  title="Labs"
+  description="Practical security research lab environments: Windows Kernel VM, Dockerized Kali recon sandbox, Active Directory & Kubernetes study environments, and authorized Red Team topologies."
+>
+  <header class="mb-10 border-b border-[#263241] pb-6">
+    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// ISOLATED RESEARCH ENVIRONMENTS</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">Security Labs</h1>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[#8B949E] sm:text-base">
+      Every lab environment is explicitly classified so you can distinguish <strong>verified repositories</strong>,
+      <strong>forked study references</strong>, and <strong>conceptual topologies</strong>. All offensive simulations
+      run exclusively inside isolated local VMs and containers.
+    </p>
+  </header>
+
+  <!-- Classification Legend -->
+  <div class="mb-8 grid gap-3 rounded-xl border border-[#263241] bg-[#0D121A] p-4 sm:grid-cols-3">
+    <div class="flex items-start gap-2.5">
+      <StatusBadge status="active" />
+      <p class="text-xs text-[#8B949E]">Backed by an original repository with runnable lab scripts or Dockerfiles.</p>
+    </div>
+    <div class="flex items-start gap-2.5">
+      <StatusBadge status="reference" />
+      <p class="text-xs text-[#8B949E]">Forked reference repository paired with personal study notes and diagrams.</p>
+    </div>
+    <div class="flex items-start gap-2.5">
+      <StatusBadge status="conceptual" />
+      <p class="text-xs text-[#8B949E]">Architectural isolation pattern without a separate public C2 codebase.</p>
+    </div>
+  </div>
+
+  <!-- Filter pills -->
+  <div class="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter lab environments">
+    <button
+      type="button"
+      data-lab-filter="all"
+      aria-pressed="true"
+      class="lab-filter-btn rounded-md border border-[#39FF88] bg-[#39FF88]/15 px-3 py-1.5 font-mono text-xs text-[#39FF88]"
+    >
+      All ({LAB_ENVIRONMENTS.length})
+    </button>
+    {
+      categories.map((cat) => (
+        <button
+          type="button"
+          data-lab-filter={cat}
+          aria-pressed="false"
+          class="lab-filter-btn rounded-md border border-[#263241] bg-[#0D121A] px-3 py-1.5 font-mono text-xs text-[#8B949E] hover:border-[#36D6E8] hover:text-[#E5E7EB]"
+        >
+          {cat}
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="space-y-8">
+    {
+      LAB_ENVIRONMENTS.map((lab) => (
+        <article
+          data-lab-card
+          data-category={lab.category}
+          class="rounded-xl border border-[#263241] bg-[#111923] p-6"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <StatusBadge status={lab.status} />
+              <span class="rounded border border-[#263241] bg-[#0D121A] px-2.5 py-0.5 font-mono text-[11px] text-[#36D6E8]">
+                {lab.category}
+              </span>
+              <span class="font-mono text-[11px] text-[#8B949E]">{lab.classification}</span>
+            </div>
+
+            {lab.repoUrl && (
+              <a
+                href={lab.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-mono text-xs text-[#39FF88] hover:underline"
+              >
+                {lab.repoLabel} ↗
+              </a>
+            )}
+          </div>
+
+          <h2 class="mt-4 text-2xl font-bold text-[#E5E7EB]">{lab.title}</h2>
+          <p class="mt-2 text-sm leading-relaxed text-[#D1D5DB]">{lab.summary}</p>
+
+          <div class="mt-4 rounded-lg border border-amber-400/25 bg-[#080B10] px-4 py-2.5 font-mono text-xs text-amber-200/90">
+            [AUTHORIZATION CONTEXT] {lab.authorizationNotice}
+          </div>
+
+          <div class="mt-6 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-4">
+              <div>
+                <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#36D6E8]">
+                  Objective
+                </h3>
+                <p class="mt-1.5 text-sm text-[#8B949E]">{lab.purpose}</p>
+              </div>
+
+              <div>
+                <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#36D6E8]">
+                  Environment Components
+                </h3>
+                <ul class="mt-2 list-disc space-y-1.5 pl-4 text-sm text-[#D1D5DB]">
+                  {lab.components.map((c) => (
+                    <li>{c}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#39FF88]">
+                  Key Telemetry &amp; Observables
+                </h3>
+                <ul class="mt-2 list-disc space-y-1.5 pl-4 text-sm text-[#8B949E]">
+                  {lab.observables.map((obs) => (
+                    <li>{obs}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#36D6E8]">
+                  Architecture Topology
+                </h3>
+                <pre class="mt-2 overflow-x-auto rounded-lg border border-[#263241] bg-[#080B10] p-4 font-mono text-[11px] leading-relaxed text-[#E5E7EB]">{lab.topologyDiagram}</pre>
+              </div>
+
+              <div>
+                <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#8B949E]">
+                  Tools &amp; Instrumentation
+                </h3>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  {lab.tools.map((tool) => (
+                    <span class="rounded border border-[#263241] bg-[#0D121A] px-2.5 py-1 font-mono text-xs text-[#36D6E8]">
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</BaseLayout>
+
+<script>
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.lab-filter-btn'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-lab-card]'));
+
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selected = btn.dataset.labFilter || 'all';
+      buttons.forEach((b) => {
+        const current = b === btn;
+        b.setAttribute('aria-pressed', String(current));
+        b.classList.toggle('border-[#39FF88]', current);
+        b.classList.toggle('bg-[#39FF88]/15', current);
+        b.classList.toggle('text-[#39FF88]', current);
+        b.classList.toggle('border-[#263241]', !current);
+        b.classList.toggle('bg-[#0D121A]', !current);
+        b.classList.toggle('text-[#8B949E]', !current);
+      });
+      cards.forEach((card) => {
+        const show = selected === 'all' || card.dataset.category === selected;
+        card.classList.toggle('hidden', !show);
+      });
+    });
+  });
+</script>

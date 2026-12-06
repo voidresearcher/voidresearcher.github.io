@@ -1,0 +1,222 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleCard from '../../components/ArticleCard.astro';
+import { estimateReadingTime } from '../../data/site';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const categories = Array.from(new Set(posts.map((p) => p.data.category)));
+const allTags = Array.from(new Set(posts.flatMap((p) => p.data.tags))).sort();
+---
+
+<BaseLayout
+  title="Write-ups & Blog"
+  description="Technical deep dives on Windows Internals, Reflective DLL Injection, BYOVD, Process Hollowing, and Active Directory authentication."
+>
+  <header class="mb-10 border-b border-[#263241] pb-6">
+    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// TECHNICAL WRITE-UPS</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">
+      Research Write-ups &amp; Blog
+    </h1>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[#8B949E] sm:text-base">
+      First-principles technical articles published on Knowledge-Base and Medium. Filter by category, tag, or
+      search keyword—or add new Markdown/MDX files directly under <code class="font-mono text-xs text-[#39FF88]">src/content/blog/</code>.
+    </p>
+  </header>
+
+  <!-- Search + Category Controls -->
+  <div class="mb-8 space-y-4 rounded-xl border border-[#263241] bg-[#0D121A] p-5">
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div class="relative flex-1">
+        <label for="blog-search" class="sr-only">Search articles</label>
+        <input
+          id="blog-search"
+          type="search"
+          placeholder="Search titles, topics, APIs (e.g. Kerberos, LSASS, ntdll)..."
+          class="w-full rounded-lg border border-[#263241] bg-[#080B10] px-4 py-2.5 font-mono text-xs text-[#E5E7EB] placeholder-[#8B949E] focus:border-[#39FF88] focus:outline-none"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+        <button
+          type="button"
+          data-cat-filter="all"
+          aria-pressed="true"
+          class="cat-btn rounded-md border border-[#39FF88] bg-[#39FF88]/15 px-3 py-1.5 font-mono text-xs text-[#39FF88]"
+        >
+          All ({posts.length})
+        </button>
+        {
+          categories.map((cat) => (
+            <button
+              type="button"
+              data-cat-filter={cat}
+              aria-pressed="false"
+              class="cat-btn rounded-md border border-[#263241] bg-[#111923] px-3 py-1.5 font-mono text-xs text-[#8B949E] hover:border-[#36D6E8] hover:text-[#E5E7EB]"
+            >
+              {cat}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 border-t border-[#263241] pt-3.5">
+      <span class="mr-1 font-mono text-[11px] uppercase tracking-wider text-[#8B949E]">Tags:</span>
+      <button
+        type="button"
+        data-tag-filter="all"
+        aria-pressed="true"
+        class="tag-btn rounded border border-[#36D6E8] bg-[#36D6E8]/15 px-2 py-0.5 font-mono text-[11px] text-[#36D6E8]"
+      >
+        all
+      </button>
+      {
+        allTags.map((tag) => (
+          <button
+            type="button"
+            data-tag-filter={tag.toLowerCase()}
+            aria-pressed="false"
+            class="tag-btn rounded border border-[#263241] bg-[#080B10] px-2 py-0.5 font-mono text-[11px] text-[#8B949E] hover:border-[#36D6E8] hover:text-[#E5E7EB]"
+          >
+            #{tag}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <p id="blog-count" class="mb-4 font-mono text-xs text-[#8B949E]">
+    Showing {posts.length} of {posts.length} articles
+  </p>
+
+  <div id="blog-grid" class="grid gap-6 md:grid-cols-2">
+    {
+      posts.map((post) => (
+        <ArticleCard
+          slug={post.id}
+          title={post.data.title}
+          description={post.data.description}
+          pubDate={post.data.pubDate}
+          category={post.data.category}
+          readingTime={estimateReadingTime(post.body ?? '')}
+          tags={post.data.tags}
+          difficulty={post.data.difficulty}
+        />
+      ))
+    }
+  </div>
+
+  <div id="blog-empty" class="hidden rounded-xl border border-[#263241] bg-[#0D121A] p-8 text-center">
+    <p class="font-mono text-sm text-[#E5E7EB]">No matching articles found.</p>
+    <button
+      id="reset-filters"
+      type="button"
+      class="mt-4 rounded-md border border-[#39FF88] bg-[#39FF88]/10 px-4 py-2 font-mono text-xs text-[#39FF88] hover:bg-[#39FF88] hover:text-[#080B10]"
+    >
+      Reset Filters
+    </button>
+  </div>
+</BaseLayout>
+
+<script>
+  const searchInput = document.getElementById('blog-search') as HTMLInputElement | null;
+  const catButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.cat-btn'));
+  const tagButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tag-btn'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-article-card]'));
+  const countEl = document.getElementById('blog-count');
+  const emptyEl = document.getElementById('blog-empty');
+  const resetBtn = document.getElementById('reset-filters');
+
+  let activeCat = 'all';
+  let activeTag = 'all';
+  let query = '';
+
+  const params = new URLSearchParams(window.location.search);
+  const initialTag = params.get('tag')?.toLowerCase();
+  if (initialTag) {
+    activeTag = initialTag;
+  }
+
+  function applyButtonState() {
+    catButtons.forEach((b) => {
+      const current = (b.dataset.catFilter || 'all') === activeCat;
+      b.setAttribute('aria-pressed', String(current));
+      b.classList.toggle('border-[#39FF88]', current);
+      b.classList.toggle('bg-[#39FF88]/15', current);
+      b.classList.toggle('text-[#39FF88]', current);
+      b.classList.toggle('border-[#263241]', !current);
+      b.classList.toggle('bg-[#111923]', !current);
+      b.classList.toggle('text-[#8B949E]', !current);
+    });
+
+    tagButtons.forEach((b) => {
+      const current = (b.dataset.tagFilter || 'all') === activeTag;
+      b.setAttribute('aria-pressed', String(current));
+      b.classList.toggle('border-[#36D6E8]', current);
+      b.classList.toggle('bg-[#36D6E8]/15', current);
+      b.classList.toggle('text-[#36D6E8]', current);
+      b.classList.toggle('border-[#263241]', !current);
+      b.classList.toggle('bg-[#080B10]', !current);
+      b.classList.toggle('text-[#8B949E]', !current);
+    });
+  }
+
+  function filterArticles() {
+    let visible = 0;
+    cards.forEach((card) => {
+      const title = card.dataset.title || '';
+      const desc = card.dataset.description || '';
+      const cat = card.dataset.category || '';
+      const tags = (card.dataset.tags || '').split('|');
+
+      const matchesCat = activeCat === 'all' || cat === activeCat;
+      const matchesTag = activeTag === 'all' || tags.includes(activeTag);
+      const matchesQuery =
+        !query || title.includes(query) || desc.includes(query) || tags.some((t) => t.includes(query));
+
+      const show = matchesCat && matchesTag && matchesQuery;
+      card.classList.toggle('hidden', !show);
+      if (show) visible += 1;
+    });
+
+    if (countEl) countEl.textContent = `Showing ${visible} of ${cards.length} articles`;
+    if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+  }
+
+  catButtons.forEach((b) => {
+    b.addEventListener('click', () => {
+      activeCat = b.dataset.catFilter || 'all';
+      applyButtonState();
+      filterArticles();
+    });
+  });
+
+  tagButtons.forEach((b) => {
+    b.addEventListener('click', () => {
+      activeTag = b.dataset.tagFilter || 'all';
+      applyButtonState();
+      filterArticles();
+    });
+  });
+
+  searchInput?.addEventListener('input', () => {
+    query = searchInput.value.trim().toLowerCase();
+    filterArticles();
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    activeCat = 'all';
+    activeTag = 'all';
+    query = '';
+    if (searchInput) searchInput.value = '';
+    applyButtonState();
+    filterArticles();
+  });
+
+  applyButtonState();
+  filterArticles();
+</script>

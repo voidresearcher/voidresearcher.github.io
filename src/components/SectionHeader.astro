@@ -1,0 +1,30 @@
+---
+interface Props {
+  index: string;
+  title: string;
+  subtitle?: string;
+  actionHref?: string;
+  actionLabel?: string;
+}
+
+const { index, title, subtitle, actionHref, actionLabel } = Astro.props;
+---
+
+<div class="mb-8 flex flex-col justify-between gap-4 border-b border-[#263241] pb-4 sm:flex-row sm:items-end">
+  <div>
+    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// {index}</p>
+    <h2 class="mt-1 text-2xl font-bold tracking-tight text-[#E5E7EB] sm:text-3xl">{title}</h2>
+    {subtitle && <p class="mt-1.5 max-w-2xl text-sm text-[#8B949E]">{subtitle}</p>}
+  </div>
+  {
+    actionHref && actionLabel && (
+      <a
+        href={actionHref}
+        class="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs text-[#36D6E8] transition-colors hover:text-[#39FF88]"
+      >
+        <span>{actionLabel}</span>
+        <span aria-hidden="true">-&gt;</span>
+      </a>
+    )
+  }
+</div>

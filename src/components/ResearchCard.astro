@@ -1,0 +1,54 @@
+---
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  status: string;
+  tags: string[];
+  relatedRepo?: string;
+}
+
+const { slug, title, description, category, status, tags, relatedRepo } = Astro.props;
+---
+
+<article
+  data-research-card
+  data-category={category}
+  class="group flex h-full flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#39FF88]/50"
+>
+  <div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="font-mono text-[11px] text-[#36D6E8]">{category}</span>
+      <StatusBadge status={status} />
+    </div>
+
+    <h3 class="mt-3 text-lg font-bold tracking-tight text-[#E5E7EB] transition-colors group-hover:text-[#39FF88]">
+      <a href={`/research/${slug}/`}>{title}</a>
+    </h3>
+
+    <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">{description}</p>
+  </div>
+
+  <div class="mt-5 flex items-center justify-between border-t border-[#263241] pt-3.5 font-mono text-xs">
+    <a href={`/research/${slug}/`} class="text-[#39FF88] hover:text-[#36D6E8]">
+      Read Note -&gt;
+    </a>
+    {
+      relatedRepo ? (
+        <a
+          href={relatedRepo}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[#8B949E] hover:text-[#E5E7EB]"
+        >
+          Source Repo ↗
+        </a>
+      ) : (
+        <span class="text-[#8B949E]">{tags.slice(0, 2).map((t) => `#${t}`).join(' ')}</span>
+      )
+    }
+  </div>
+</article>

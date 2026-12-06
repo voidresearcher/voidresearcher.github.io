@@ -1,0 +1,121 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+
+const channels = [
+  {
+    name: 'GitHub',
+    handle: '@Nimesh-Nakum',
+    url: SITE.links.github,
+    purpose: 'Source code for ReflexionX, windows-kernel-internals-lab, Rename-Files, SWATH contributions, and research archives.',
+    action: 'Open GitHub Profile',
+  },
+  {
+    name: 'LinkedIn',
+    handle: 'in/nimesh-nakum',
+    url: SITE.links.linkedin,
+    purpose: 'Professional profile, academic background, and direct networking for security research and internship discussions.',
+    action: 'Connect on LinkedIn',
+  },
+  {
+    name: 'Medium',
+    handle: '@nimeshnakum3',
+    url: SITE.links.medium,
+    purpose: 'Long-form technical articles on Windows Internals, Reflective DLL Injection, BYOVD, LSASS, and Active Directory.',
+    action: 'Read on Medium',
+  },
+];
+---
+
+<BaseLayout
+  title="Contact"
+  description="Verified public channels to reach Nimesh Nakum for security research, offensive tooling collaboration, and academic/internship opportunities."
+>
+  <header class="mb-10 border-b border-[#263241] pb-6">
+    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// VERIFIED CHANNELS</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">Contact</h1>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[#8B949E] sm:text-base">
+      The links below are the verified public channels for reaching me regarding security research, open-source
+      tooling collaboration, or entry-level / internship opportunities in Red Teaming and Security Engineering.
+    </p>
+  </header>
+
+  <div class="grid gap-6 md:grid-cols-3">
+    {
+      channels.map((ch) => (
+        <div class="flex flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-6">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-lg font-bold text-[#E5E7EB]">{ch.name}</h2>
+              <span class="font-mono text-xs text-[#39FF88]">{ch.handle}</span>
+            </div>
+            <p class="mt-3 text-sm leading-relaxed text-[#8B949E]">{ch.purpose}</p>
+          </div>
+
+          <div class="mt-6 flex items-center gap-2 border-t border-[#263241] pt-4 font-mono text-xs">
+            <a
+              href={ch.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#39FF88] bg-[#39FF88]/10 px-3 py-2 font-semibold text-[#39FF88] transition-colors hover:bg-[#39FF88] hover:text-[#080B10]"
+            >
+              {ch.action} ↗
+            </a>
+            <button
+              type="button"
+              data-copy-url={ch.url}
+              class="copy-url-btn rounded-lg border border-[#263241] bg-[#0D121A] px-3 py-2 text-[#8B949E] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
+              aria-label={`Copy ${ch.name} URL`}
+            >
+              Copy
+            </button>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <section class="mt-10 grid gap-6 md:grid-cols-2">
+    <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-6">
+      <p class="font-mono text-xs uppercase tracking-wider text-[#36D6E8]">// COLLABORATION TOPICS</p>
+      <h2 class="mt-1.5 text-lg font-bold text-[#E5E7EB]">Areas of Interest</h2>
+      <ul class="mt-4 list-disc space-y-2 pl-4 text-sm text-[#8B949E]">
+        <li>Red Teaming, adversary simulation labs, and offensive security research</li>
+        <li>Windows Internals, EDR telemetry validation, and detection engineering</li>
+        <li>Open-source security automation tooling (Python, Go orchestration, Playwright)</li>
+        <li>Security internships and technical peer review</li>
+      </ul>
+    </div>
+
+    <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-6">
+      <p class="font-mono text-xs uppercase tracking-wider text-[#39FF88]">// DISCLOSURE &amp; POLICY</p>
+      <h2 class="mt-1.5 text-lg font-bold text-[#E5E7EB]">Responsible Research Context</h2>
+      <p class="mt-3 text-sm leading-relaxed text-[#8B949E]">
+        All tools and research published under my repositories are intended strictly for authorized testing,
+        defensive awareness, and educational laboratory experimentation. No personal email address is published
+        here automatically; LinkedIn messaging is the preferred direct contact path.
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.copy-url-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const url = btn.dataset.copyUrl;
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied';
+        btn.classList.add('text-[#39FF88]', 'border-[#39FF88]');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('text-[#39FF88]', 'border-[#39FF88]');
+        }, 1600);
+      } catch {
+        // Clipboard permission unavailable
+      }
+    });
+  });
+</script>

@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="404 — Route Not Found" description="Requested page not found on nimesh-nakum.github.io." noindex={true}>
+  <section class="mx-auto max-w-2xl py-12">
+    <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-6 font-mono sm:p-8">
+      <p class="text-xs text-[#39FF88]">$ curl -I {Astro.url.pathname}</p>
+      <h1 class="mt-3 text-3xl font-bold text-[#E5E7EB]">HTTP/1.1 404 Not Found</h1>
+      <p class="mt-3 text-sm leading-relaxed text-[#8B949E]">
+        The requested route does not exist in this static build or may have moved during the portfolio restructure.
+      </p>
+
+      <div class="mt-6 flex flex-wrap gap-3 text-xs">
+        <a
+          href="/"
+          class="rounded-lg border border-[#39FF88] bg-[#39FF88]/10 px-4 py-2 font-semibold text-[#39FF88] hover:bg-[#39FF88] hover:text-[#080B10]"
+        >
+          cd ~ (Home)
+        </a>
+        <a
+          href="/projects/"
+          class="rounded-lg border border-[#263241] bg-[#111923] px-4 py-2 text-[#E5E7EB] hover:border-[#36D6E8]"
+        >
+          ls /projects
+        </a>
+        <a
+          href="/blog/"
+          class="rounded-lg border border-[#263241] bg-[#111923] px-4 py-2 text-[#E5E7EB] hover:border-[#36D6E8]"
+        >
+          ls /blog
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

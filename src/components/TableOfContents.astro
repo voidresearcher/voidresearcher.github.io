@@ -1,0 +1,71 @@
+---
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: Heading[];
+}
+
+const { headings } = Astro.props;
+const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+{
+  filtered.length > 0 && (
+    <aside aria-label="Table of contents" class="rounded-lg border border-[#263241] bg-[#0D121A] p-4">
+      <p class="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-[#39FF88]">
+        On This Page
+      </p>
+      <nav>
+        <ul class="space-y-1.5 text-xs">
+          {filtered.map((h) => (
+            <li class={h.depth === 3 ? 'pl-3 border-l border-[#263241]' : ''}>
+              <a
+                href={`#${h.slug}`}
+                data-toc-link={h.slug}
+                class="block py-0.5 text-[#8B949E] transition-colors hover:text-[#36D6E8]"
+              >
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+  )
+}
+
+<script>
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+  if (tocLinks.length > 0) {
+    const headings = tocLinks
+      .map((link) => document.getElementById(link.dataset.tocLink || ''))
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    const setActive = (id: string) => {
+      tocLinks.forEach((link) => {
+        const isCurrent = link.dataset.tocLink === id;
+        link.classList.toggle('text-[#39FF88]', isCurrent);
+        link.classList.toggle('font-medium', isCurrent);
+        link.classList.toggle('text-[#8B949E]', !isCurrent);
+      });
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActive(entry.target.id);
+            break;
+          }
+        }
+      },
+      { rootMargin: '-90px 0px -65% 0px', threshold: 0.1 }
+    );
+
+    headings.forEach((h) => observer.observe(h));
+  }
+</script>

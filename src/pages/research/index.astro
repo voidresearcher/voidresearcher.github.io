@@ -1,0 +1,92 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ResearchCard from '../../components/ResearchCard.astro';
+import { RESEARCH_CATEGORIES } from '../../data/site';
+
+const notes = (await getCollection('research')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout
+  title="Security Research"
+  description="Structured security research across Windows Internals, Endpoint Security & EDR, Active Directory, Red Teaming, Vulnerability Research, and Security Engineering."
+>
+  <header class="mb-10 border-b border-[#263241] pb-6">
+    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// SYSTEMS &amp; OFFENSIVE RESEARCH</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">Security Research</h1>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[#8B949E] sm:text-base">
+      Research dossiers grounded in verified repositories, isolated lab observations, and published technical write-ups.
+      Filter by research track below to inspect specific findings and linked source material.
+    </p>
+  </header>
+
+  <!-- Category Navigation -->
+  <div class="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter research by domain">
+    <button
+      type="button"
+      data-research-filter="all"
+      aria-pressed="true"
+      class="research-filter-btn rounded-md border border-[#39FF88] bg-[#39FF88]/15 px-3 py-1.5 font-mono text-xs text-[#39FF88] transition-colors"
+    >
+      All Domains ({notes.length})
+    </button>
+    {
+      RESEARCH_CATEGORIES.map((category) => {
+        const count = notes.filter((n) => n.data.category === category).length;
+        return (
+          <button
+            type="button"
+            data-research-filter={category}
+            aria-pressed="false"
+            class="research-filter-btn rounded-md border border-[#263241] bg-[#0D121A] px-3 py-1.5 font-mono text-xs text-[#8B949E] transition-colors hover:border-[#36D6E8] hover:text-[#E5E7EB]"
+          >
+            {category} ({count})
+          </button>
+        );
+      })
+    }
+  </div>
+
+  <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    {
+      notes.map((note) => (
+        <ResearchCard
+          slug={note.id}
+          title={note.data.title}
+          description={note.data.description}
+          category={note.data.category}
+          status={note.data.status}
+          tags={note.data.tags}
+          relatedRepo={note.data.relatedRepo}
+        />
+      ))
+    }
+  </div>
+</BaseLayout>
+
+<script>
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.research-filter-btn'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-research-card]'));
+
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selected = btn.dataset.researchFilter || 'all';
+
+      buttons.forEach((b) => {
+        const isCurrent = b === btn;
+        b.setAttribute('aria-pressed', String(isCurrent));
+        b.classList.toggle('border-[#39FF88]', isCurrent);
+        b.classList.toggle('bg-[#39FF88]/15', isCurrent);
+        b.classList.toggle('text-[#39FF88]', isCurrent);
+        b.classList.toggle('border-[#263241]', !isCurrent);
+        b.classList.toggle('bg-[#0D121A]', !isCurrent);
+        b.classList.toggle('text-[#8B949E]', !isCurrent);
+      });
+
+      cards.forEach((card) => {
+        const show = selected === 'all' || card.dataset.category === selected;
+        card.classList.toggle('hidden', !show);
+      });
+    });
+  });
+</script>
