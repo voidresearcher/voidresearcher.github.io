@@ -9,7 +9,6 @@ mediumUrl: "https://medium.com/@nimeshnakum3/process-hollowing-from-first-princi
 featured: false
 ---
 
-Press enter or click to view image in full size
 
 _How attackers gut a legitimate process before it runs a single instruction — and what that leaves behind_
 
@@ -56,7 +55,6 @@ Writing payload sections at file offsets rather than virtual offsets is the sing
 
 ## Hollowing vs. Classic Process Injection
 
-Press enter or click to view image in full size
 
 ## The Seven Steps: Mechanism and Internals
 
@@ -146,7 +144,6 @@ What this step does _not_ fix: the loader list inconsistency. No `LDR_DATA_TABLE
 
 The sequence is complete. The process has the right name, the right token, and the wrong code.
 
-Press enter or click to view image in full size
 
 visualize the flow
 

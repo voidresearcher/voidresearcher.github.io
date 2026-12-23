@@ -1,19 +1,100 @@
 ---
 import { getCollection, render } from 'astro:content';
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import type { SeriesEntry } from '../../components/SeriesIndex.astro';
 import { estimateReadingTime } from '../../data/site';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map((post) => ({
-    params: { slug: post.id },
-    props: { post, allPosts: posts },
-  }));
+  const posts = (await getCollection('blog')).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
+  return posts.map((post, index) => {
+    const seriesName = post.data.series;
+    const seriesSiblings = seriesName
+      ? posts
+          .filter((p) => p.data.series === seriesName)
+          .sort((a, b) => (a.data.part ?? a.data.order) - (b.data.part ?? b.data.order))
+      : [];
+
+    const seriesIndex = seriesSiblings.findIndex((p) => p.id === post.id);
+    const prevInSeries = seriesIndex > 0 ? seriesSiblings[seriesIndex - 1] : undefined;
+    const nextInSeries =
+      seriesIndex >= 0 && seriesIndex < seriesSiblings.length - 1
+        ? seriesSiblings[seriesIndex + 1]
+        : undefined;
+
+    const fallbackPrev = index < posts.length - 1 ? posts[index + 1] : undefined;
+    const fallbackNext = index > 0 ? posts[index - 1] : undefined;
+
+    const chosenPrev = seriesName ? prevInSeries : fallbackPrev;
+    const chosenNext = seriesName ? nextInSeries : fallbackNext;
+
+    return {
+      params: { slug: post.id },
+      props: {
+        post,
+        allPosts: posts,
+        seriesSiblings,
+        prevPost: chosenPrev
+          ? {
+              slug: chosenPrev.id,
+              title: chosenPrev.data.title,
+              part: chosenPrev.data.part,
+              readingTime: estimateReadingTime(chosenPrev.body ?? ''),
+            }
+          : undefined,
+        nextPost: chosenNext
+          ? {
+              slug: chosenNext.id,
+              title: chosenNext.data.title,
+              part: chosenNext.data.part,
+              readingTime: estimateReadingTime(chosenNext.body ?? ''),
+            }
+          : undefined,
+      },
+    };
+  });
 }
 
-const { post, allPosts } = Astro.props;
+const { post, allPosts, seriesSiblings, prevPost, nextPost } = Astro.props;
 const { Content, headings } = await render(post);
 const readingTime = estimateReadingTime(post.body ?? '');
+
+const seriesEntries: SeriesEntry[] = seriesSiblings.map((item) => ({
+  part: item.data.part ?? item.data.order,
+  title: item.data.title,
+  slug: item.id,
+  status: 'published',
+  readingTime: estimateReadingTime(item.body ?? ''),
+}));
+
+if (post.data.series === 'Active Directory') {
+  seriesEntries.push(
+    {
+      part: 3,
+      title: 'Kerberos Delegation & Trust Abuse',
+      status: 'in-progress',
+    },
+    {
+      part: 4,
+      title: 'AD CS Escalation & ACL Abuse Notes',
+      status: 'classified',
+    }
+  );
+} else if (post.data.series === 'Windows Internals') {
+  seriesEntries.push(
+    {
+      part: 2,
+      title: 'Processes, PEB/EPROCESS & Handle Tables',
+      status: 'in-progress',
+    },
+    {
+      part: 3,
+      title: 'Kernel Callbacks & Driver IOCTL Surfaces',
+      status: 'classified',
+    }
+  );
+}
 
 const related = allPosts
   .filter((p) => p.id !== post.id)
@@ -48,6 +129,10 @@ const related = allPosts
   coverImage={post.data.coverImage}
   headings={headings}
   related={related}
+  prevPost={prevPost}
+  nextPost={nextPost}
+  seriesEntries={seriesEntries}
+  currentSlug={post.id}
 >
   <Content />
 </ArticleLayout>

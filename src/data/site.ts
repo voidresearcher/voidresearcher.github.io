@@ -1,23 +1,19 @@
 export const SITE = {
   name: 'Nimesh Nakum',
   handle: 'Nimesh-Nakum',
-  title: 'Nimesh Nakum — Red Teaming & Security Research',
+  role: 'Offensive Security Research & Tooling',
+  title: 'Nimesh Nakum — Offensive Security Research & Projects',
   shortTitle: 'Nimesh Nakum',
   description:
-    'Offensive security tooling, Windows internals research, Active Directory authentication mechanics, and hands-on kernel telemetry labs by Nimesh Nakum.',
+    'Technical write-ups, Windows internals research, Active Directory authentication mechanics, and offensive security tooling by Nimesh Nakum.',
   url: 'https://nimesh-nakum.github.io',
-  headline: 'Understanding Systems. Breaking Assumptions.',
+  headline: 'Inside Systems.',
+  headlineAccent: 'Engineering Tradecraft.',
   subheadline:
-    'I explore offensive security, build security tooling, investigate Windows internals, and document the technical details behind my research.',
+    'Deep-dive research and custom offensive tooling across Ring 0 kernel callbacks, in-memory execution, Active Directory authentication, and automated vulnerability validation—built from first principles.',
   specialization: 'Red Teaming & Offensive Security',
-  academic: {
-    degree: 'B.E. Computer Engineering',
-    institution: 'L.D. College of Engineering',
-    university: 'Gujarat Technological University',
-    period: '2023–2027',
-  },
   philosophy:
-    'Understand how systems work internally, understand their security boundaries, investigate how they can fail, and build tools and methods to analyze them.',
+    'Understand how systems operate under the hood, map their trust boundaries, investigate how those boundaries fail, and engineer tools to test and observe them.',
   links: {
     github: 'https://github.com/Nimesh-Nakum',
     linkedin: 'https://www.linkedin.com/in/nimesh-nakum/',
@@ -27,12 +23,12 @@ export const SITE = {
 
 export const NAV_LINKS = [
   { label: 'Home', href: '/' },
-  { label: 'About', href: '/about/' },
-  { label: 'Projects', href: '/projects/' },
-  { label: 'Research', href: '/research/' },
   { label: 'Blog', href: '/blog/' },
+  { label: 'Playbook', href: '/playbook/' },
+  { label: 'Research', href: '/research/' },
+  { label: 'Projects', href: '/projects/' },
   { label: 'Labs', href: '/labs/' },
-  { label: 'Skills', href: '/skills/' },
+  { label: 'About', href: '/about/' },
   { label: 'Contact', href: '/contact/' },
 ] as const;
 
@@ -41,7 +37,7 @@ export const TECHNICAL_INTERESTS = [
     title: 'Windows Internals',
     code: 'WIN_INT',
     summary:
-      'User-mode vs. native API boundaries, PE loading, process structures (EPROCESS/PEB), handles, and memory injection mechanics.',
+      'User-mode vs. native API call chains, PE loading, EPROCESS/PEB structures, handles, and memory injection mechanics.',
   },
   {
     title: 'Active Directory Security',
@@ -53,13 +49,13 @@ export const TECHNICAL_INTERESTS = [
     title: 'Endpoint Security & EDR Architecture',
     code: 'EDR_TELEM',
     summary:
-      'User-mode API hooking in ntdll.dll, kernel process/thread/image callbacks, minifilters, and structural detection invariants.',
+      'User-mode ntdll inline hooking, kernel process/thread/image callbacks, minifilters, and structural detection invariants.',
   },
   {
-    title: 'Security Tool Development',
+    title: 'Offensive Tool Development',
     code: 'SEC_TOOLING',
     summary:
-      'Modular Python, Bash, and PowerShell offensive pipelines combining automated discovery, validation, and structured reporting.',
+      'Modular Python, C, and Bash offensive tooling combining automated discovery, execution validation, and structured reporting.',
   },
   {
     title: 'Vulnerability Research',
@@ -74,16 +70,16 @@ export const TECHNICAL_INTERESTS = [
       'Tag-driven conditional reconnaissance orchestration, adaptive WAF throttling, checkpointing, and SIEM event normalization.',
   },
   {
-    title: 'Containerization & Kubernetes',
-    code: 'K8S_DOCKER',
+    title: 'Adversary Simulation Labs',
+    code: 'RED_LABS',
     summary:
-      'Hardened Dockerized Kali tool execution environments, memory/resource limits, and Kubernetes cluster security studies.',
+      'Isolated Windows 10/11 kernel debugging VMs, Kali execution sandboxes, and domain authentication testbeds.',
   },
   {
-    title: 'Linux, Networking & Cloud',
+    title: 'Linux & Network Infrastructure',
     code: 'INFRA_NET',
     summary:
-      'Kali/Ubuntu operator environments, HTTP/DNS/TCP-level analysis, isolated lab networking, and cloud security foundations.',
+      'Kali/Ubuntu operator environments, HTTP/DNS/TCP-level analysis, isolated lab routing, and cloud security foundations.',
   },
 ] as const;
 
@@ -103,6 +99,17 @@ export const PROJECT_CATEGORIES = [
   'Infrastructure',
   'Research',
 ] as const;
+
+export function withBase(path: string): string {
+  if (!path) return path;
+  if (/^(https?:|mailto:|tel:|#)/.test(path)) return path;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  if (base && (normalized === base || normalized.startsWith(`${base}/`))) {
+    return normalized;
+  }
+  return `${base}${normalized}`;
+}
 
 export function estimateReadingTime(markdown: string): string {
   const clean = markdown

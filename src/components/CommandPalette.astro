@@ -1,0 +1,255 @@
+---
+import Icon from './Icon.astro';
+import { withBase } from '../data/site';
+
+const indexUrl = withBase('/search-index.json');
+---
+
+<div
+  id="cmd-palette"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="cmd-palette-label"
+  class="fixed inset-0 z-50 hidden items-start justify-center bg-[var(--backdrop)] px-4 pt-16 sm:pt-24"
+>
+  <div
+    id="cmd-dialog-panel"
+    class="animate-modal-in w-full max-w-2xl overflow-hidden rounded-xs border border-[var(--border-strong)] bg-[var(--surface)]"
+  >
+    <div class="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--page)] px-4 py-3.5">
+      <Icon name="search" class="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+      <label id="cmd-palette-label" for="cmd-input" class="sr-only">Search articles, playbook chapters, projects, research, and labs</label>
+      <input
+        id="cmd-input"
+        type="text"
+        placeholder="Search articles, playbook chapters, projects, or labs..."
+        autocomplete="off"
+        spellcheck="false"
+        class="w-full bg-transparent text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none"
+      />
+      <kbd class="font-log rounded-xs border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--text-muted)]">
+        Esc
+      </kbd>
+    </div>
+
+    <div
+      id="cmd-results"
+      role="listbox"
+      aria-label="Search results"
+      class="max-h-[24rem] overflow-y-auto divide-y divide-[var(--border)]"
+    ></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 text-xs text-[var(--text-muted)]">
+      <span>Arrow keys to navigate · Enter to open</span>
+      <span id="cmd-count"></span>
+    </div>
+  </div>
+</div>
+
+<script define:vars={{ indexUrl }}>
+  const dialog = document.getElementById('cmd-palette');
+  const input = document.getElementById('cmd-input');
+  const resultsEl = document.getElementById('cmd-results');
+  const countEl = document.getElementById('cmd-count');
+
+  let itemsCache = null;
+  let activeIndex = 0;
+  let lastTrigger = null;
+
+  const GROUP_ORDER = ['Playbook', 'Article', 'Research', 'Project', 'Lab'];
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function highlightMatch(text, query) {
+    const safeText = escapeHtml(text || '');
+    if (!query) return safeText;
+    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${escapedQuery})`, 'ig');
+    return safeText.replace(
+      regex,
+      '<mark class="bg-[var(--accent-subtle)] text-[var(--accent)] px-0.5">$1</mark>'
+    );
+  }
+
+  async function loadItems() {
+    if (itemsCache) return itemsCache;
+    try {
+      const res = await fetch(indexUrl);
+      itemsCache = await res.json();
+    } catch {
+      itemsCache = [];
+    }
+    return itemsCache;
+  }
+
+  function syncActiveItem() {
+    if (!resultsEl) return;
+    const links = Array.from(resultsEl.querySelectorAll('a[data-cmd-item]'));
+    if (links.length === 0) return;
+    activeIndex = ((activeIndex % links.length) + links.length) % links.length;
+    links.forEach((el, idx) => {
+      const isSelected = idx === activeIndex;
+      el.setAttribute('aria-selected', String(isSelected));
+      el.classList.toggle('bg-[var(--surface-raised)]', isSelected);
+      el.classList.toggle('border-l-2', isSelected);
+      el.classList.toggle('border-l-[var(--accent)]', isSelected);
+      if (isSelected) {
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function renderResults(query = '') {
+    if (!resultsEl || !itemsCache) return;
+    const q = query.trim();
+    const qLower = q.toLowerCase();
+
+    const matches = itemsCache.filter((item) => {
+      if (!qLower) return true;
+      return (
+        item.title.toLowerCase().includes(qLower) ||
+        item.description.toLowerCase().includes(qLower) ||
+        item.type.toLowerCase().includes(qLower) ||
+        item.keywords.toLowerCase().includes(qLower)
+      );
+    });
+
+    const capped = matches.slice(0, 16);
+    activeIndex = 0;
+
+    if (countEl) {
+      countEl.textContent = `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`;
+    }
+
+    if (capped.length === 0) {
+      resultsEl.innerHTML = `<div class="px-4 py-8 text-sm text-[var(--text-muted)]">No results matching "${escapeHtml(q)}".</div>`;
+      return;
+    }
+
+    const grouped = new Map();
+    for (const group of GROUP_ORDER) grouped.set(group, []);
+    for (const item of capped) {
+      if (!grouped.has(item.type)) grouped.set(item.type, []);
+      grouped.get(item.type).push(item);
+    }
+
+    let globalIdx = 0;
+    let html = '';
+
+    for (const [groupName, items] of grouped.entries()) {
+      if (!items || items.length === 0) continue;
+      html += `
+        <div class="py-1.5">
+          <div class="px-4 py-1.5 text-xs font-medium text-[var(--text-muted)]">
+            ${escapeHtml(groupName)} · ${items.length}
+          </div>
+          <ul class="divide-y divide-[var(--border)]">
+            ${items
+              .map((m) => {
+                const idx = globalIdx++;
+                return `
+                  <li>
+                    <a
+                      href="${escapeHtml(m.url)}"
+                      role="option"
+                      aria-selected="${idx === 0 ? 'true' : 'false'}"
+                      data-cmd-item
+                      data-cmd-idx="${idx}"
+                      class="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-[var(--surface-hover)] ${
+                        idx === 0 ? 'bg-[var(--surface-raised)] border-l-2 border-l-[var(--accent)]' : ''
+                      }"
+                    >
+                      <div class="min-w-0">
+                        <div class="truncate text-sm font-semibold text-[var(--text-primary)]">
+                          ${highlightMatch(m.title, q)}
+                        </div>
+                        <div class="mt-0.5 truncate text-sm text-[var(--text-muted)]">
+                          ${highlightMatch(m.description, q)}
+                        </div>
+                      </div>
+                      <span class="shrink-0 text-xs text-[var(--text-muted)]" aria-hidden="true">
+                        &rarr;
+                      </span>
+                    </a>
+                  </li>`;
+              })
+              .join('')}
+          </ul>
+        </div>`;
+    }
+
+    resultsEl.innerHTML = html;
+  }
+
+  async function openPalette(trigger = null) {
+    if (!dialog || !input) return;
+    lastTrigger = trigger || document.activeElement;
+    dialog.classList.remove('hidden');
+    dialog.classList.add('flex');
+    await loadItems();
+    renderResults(input.value);
+    input.focus();
+  }
+
+  function closePalette() {
+    if (!dialog) return;
+    dialog.classList.add('hidden');
+    dialog.classList.remove('flex');
+    if (lastTrigger && typeof lastTrigger.focus === 'function') {
+      lastTrigger.focus();
+    }
+  }
+
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    btn.addEventListener('click', () => openPalette(btn));
+  });
+
+  dialog?.addEventListener('click', (e) => {
+    if (e.target === dialog) closePalette();
+  });
+
+  input?.addEventListener('input', () => renderResults(input.value));
+
+  input?.addEventListener('keydown', (e) => {
+    const links = resultsEl ? Array.from(resultsEl.querySelectorAll('a[data-cmd-item]')) : [];
+    if (e.key === 'ArrowDown' || (e.ctrlKey && e.key.toLowerCase() === 'n')) {
+      e.preventDefault();
+      if (links.length > 0) {
+        activeIndex += 1;
+        syncActiveItem();
+      }
+    } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key.toLowerCase() === 'p')) {
+      e.preventDefault();
+      if (links.length > 0) {
+        activeIndex -= 1;
+        syncActiveItem();
+      }
+    } else if (e.key === 'Enter') {
+      const target = links[activeIndex] || links[0];
+      if (target) {
+        e.preventDefault();
+        window.location.href = target.getAttribute('href') || '/';
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog?.classList.contains('hidden')) {
+        openPalette(document.activeElement);
+      } else {
+        closePalette();
+      }
+    } else if (e.key === 'Escape' && !dialog?.classList.contains('hidden')) {
+      closePalette();
+    }
+  });
+</script>

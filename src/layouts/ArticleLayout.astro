@@ -1,12 +1,21 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import TableOfContents from '../components/TableOfContents.astro';
-import { SITE } from '../data/site';
+import SeriesIndex, { type SeriesEntry } from '../components/SeriesIndex.astro';
+import { SITE, withBase } from '../data/site';
 
 interface Heading {
   depth: number;
   slug: string;
   text: string;
+}
+
+interface NavArticle {
+  slug: string;
+  title: string;
+  category?: string;
+  readingTime?: string;
+  part?: number;
 }
 
 interface RelatedItem {
@@ -31,8 +40,13 @@ interface Props {
   coverImage?: string;
   headings: Heading[];
   related?: RelatedItem[];
+  prevPost?: NavArticle;
+  nextPost?: NavArticle;
+  seriesEntries?: SeriesEntry[];
+  currentSlug?: string;
   backHref?: string;
   backLabel?: string;
+  navBasePath?: string;
 }
 
 const {
@@ -50,15 +64,26 @@ const {
   coverImage,
   headings,
   related = [],
+  prevPost,
+  nextPost,
+  seriesEntries = [],
+  currentSlug,
   backHref = '/blog/',
-  backLabel = 'Back to Blog',
+  backLabel = 'All articles',
+  navBasePath = '/blog',
 } = Astro.props;
 
 const formattedDate = pubDate.toLocaleDateString('en-US', {
   year: 'numeric',
-  month: 'long',
+  month: 'short',
   day: 'numeric',
 });
+const formattedUpdatedDate = updatedDate?.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
+const totalMinutes = Math.max(1, parseInt(readingTime, 10) || 5);
 ---
 
 <BaseLayout
@@ -70,123 +95,276 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
   updatedDate={updatedDate}
   tags={tags}
   schemaType="TechArticle"
+  wide={true}
 >
-  <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 font-mono text-xs text-[#8B949E]">
-    <a href="/" class="hover:text-[#39FF88]">~</a>
-    <span aria-hidden="true">/</span>
-    <a href={backHref} class="hover:text-[#39FF88]">{backLabel.replace('Back to ', '')}</a>
-    <span aria-hidden="true">/</span>
-    <span class="truncate text-[#E5E7EB]">{title}</span>
-  </nav>
+  <div
+    id="reading-progress-bar"
+    aria-hidden="true"
+    class="fixed left-0 top-[var(--header-height)] z-30 h-[2px] w-0 bg-[var(--accent)]"
+  ></div>
 
-  <header class="mb-10 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
-    <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
-      <span class="rounded border border-[#39FF88]/40 bg-[#39FF88]/10 px-2.5 py-0.5 text-[#39FF88]">
-        {category}
-      </span>
-      {
-        series && (
-          <span class="rounded border border-[#36D6E8]/40 bg-[#36D6E8]/10 px-2.5 py-0.5 text-[#36D6E8]">
-            {series}{part !== undefined ? ` · Part ${part}` : ''}
-          </span>
-        )
-      }
-      {
-        difficulty && (
-          <span class="rounded border border-[#263241] bg-[#111923] px-2.5 py-0.5 uppercase text-[#8B949E]">
-            {difficulty}
-          </span>
-        )
-      }
-    </div>
-
-    <h1 class="mt-4 text-2xl font-bold leading-tight tracking-tight text-[#E5E7EB] sm:text-4xl">
-      {title}
-    </h1>
-
-    <p class="mt-3 max-w-3xl text-base leading-relaxed text-[#8B949E]">
-      {description}
-    </p>
-
-    <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#263241] pt-4 font-mono text-xs text-[#8B949E]">
-      <div class="flex flex-wrap items-center gap-4">
-        <span>By <strong class="text-[#E5E7EB]">{SITE.name}</strong></span>
-        <span>·</span>
-        <time datetime={pubDate.toISOString()}>{formattedDate}</time>
-        <span>·</span>
-        <span class="text-[#36D6E8]">{readingTime}</span>
-      </div>
-
-      {
-        mediumUrl && (
-          <a
-            href={mediumUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded border border-[#263241] bg-[#111923] px-3 py-1 text-[#E5E7EB] transition-colors hover:border-[#39FF88] hover:text-[#39FF88]"
-          >
-            Also published on Medium ↗
-          </a>
-        )
-      }
-    </div>
-
-    {
-      tags.length > 0 && (
-        <div class="mt-4 flex flex-wrap gap-2">
-          {tags.map((tag) => (
-            <a
-              href={`/blog/?tag=${encodeURIComponent(tag)}`}
-              class="rounded border border-[#263241] bg-[#111923] px-2 py-0.5 font-mono text-[11px] text-[#8B949E] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
-            >
-              #{tag}
-            </a>
-          ))}
+  <div class="reading-shell">
+    <!-- Left Rail: Compact Reading Progress & Back Navigation (wide desktop only) -->
+    <aside class="reading-rail-left">
+      <div class="sticky top-24 space-y-6">
+        <div>
+          <div class="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Reading progress</span>
+            <span id="reading-percent" class="font-log text-[var(--accent)]">0%</span>
+          </div>
+          <div class="mt-2 h-[2px] w-full bg-[var(--border)]">
+            <div id="sidebar-progress-fill" class="h-full w-0 bg-[var(--accent)] transition-[width] duration-75"></div>
+          </div>
+          <p id="reading-remaining" class="mt-2 text-xs text-[var(--text-muted)]">
+            ~{totalMinutes} min left
+          </p>
         </div>
-      )
-    }
-  </header>
 
-  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-    <article class="prose-cyber min-w-0">
-      <slot />
-    </article>
-
-    <div class="space-y-6 lg:sticky lg:top-24 lg:self-start">
-      <TableOfContents headings={headings} />
-
-      <div class="rounded-lg border border-[#263241] bg-[#0D121A] p-4 font-mono text-xs">
-        <p class="font-semibold uppercase tracking-wider text-[#36D6E8]">Research Context</p>
-        <p class="mt-2 leading-relaxed text-[#8B949E]">
-          Published strictly for defensive awareness, systems internals education, and authorized security testing.
-        </p>
-        <a href={backHref} class="mt-3 inline-block text-[#39FF88] hover:underline">
-          &lt;- {backLabel}
-        </a>
+        <div class="border-t border-[var(--border)] pt-4 text-sm">
+          <a
+            href={withBase(backHref)}
+            class="inline-flex items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
+          >
+            <span aria-hidden="true">&larr;</span>
+            <span>{backLabel}</span>
+          </a>
+        </div>
       </div>
+    </aside>
+
+    <!-- Center Reading Column -->
+    <div class="mx-auto w-full max-w-[960px] min-w-0">
+      <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+        <a href={withBase('/')} class="transition-colors hover:text-[var(--text-primary)]">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href={withBase(backHref)} class="transition-colors hover:text-[var(--text-primary)]">{category}</a>
+        <span aria-hidden="true">/</span>
+        <span class="truncate text-[var(--text-secondary)]">{title}</span>
+      </nav>
+
+      <header class="mb-10 border-b border-[var(--border)] pb-8">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[var(--text-muted)]">
+          <span class="font-medium text-[var(--accent)]">{category}</span>
+          <span aria-hidden="true">·</span>
+          <time datetime={pubDate.toISOString()}>{formattedDate}</time>
+          {
+            formattedUpdatedDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Updated {formattedUpdatedDate}</span>
+              </>
+            )
+          }
+          <span aria-hidden="true">·</span>
+          <span>{readingTime}</span>
+          {
+            difficulty && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span class="capitalize">{difficulty}</span>
+              </>
+            )
+          }
+          {
+            series && part !== undefined && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{series}, Part {part}</span>
+              </>
+            )
+          }
+        </div>
+
+        <h1 class="mt-4 text-[length:var(--text-article-title)] font-bold leading-[1.12] tracking-[-0.028em] text-[var(--text-primary)]">
+          {title}
+        </h1>
+
+        <p class="mt-4 max-w-[66ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
+          {description}
+        </p>
+
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-sm">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span class="text-[var(--text-primary)]">{SITE.name}</span>
+            {
+              tags.length > 0 && (
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {tags.map((tag) => (
+                    <a
+                      href={withBase(`/blog/?tag=${encodeURIComponent(tag)}`)}
+                      class="font-log text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
+                    >
+                      #{tag}
+                    </a>
+                  ))}
+                </div>
+              )
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-xs">
+            <button
+              type="button"
+              id="copy-article-link"
+              class="text-[var(--text-muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-primary)]"
+              aria-live="polite"
+            >
+              Copy link
+            </button>
+            {
+              mediumUrl && (
+                <a
+                  href={mediumUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+                >
+                  Also on Medium
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </header>
+
+      {
+        series && seriesEntries.length > 0 && (
+          <div class="mb-10">
+            <SeriesIndex seriesName={series} entries={seriesEntries} currentSlug={currentSlug} />
+          </div>
+        )
+      }
+
+      <TableOfContents headings={headings} variant="mobile" />
+
+      <article id="article-body" data-total-mins={totalMinutes} class="prose-journal min-w-0">
+        <slot />
+      </article>
+
+      {
+        (prevPost || nextPost) && (
+          <nav
+            aria-label="Article sequence"
+            class="mt-16 grid grid-cols-1 gap-6 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
+          >
+            {prevPost ? (
+              <a
+                href={withBase(`${navBasePath}/${prevPost.slug}/`)}
+                class="group block py-2 transition-colors"
+              >
+                <p class="text-xs text-[var(--text-muted)]">
+                  &larr; Previous{prevPost.part !== undefined ? ` · Part ${prevPost.part}` : ''}
+                </p>
+                <p class="mt-1.5 text-base font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                  {prevPost.title}
+                </p>
+              </a>
+            ) : (
+              <div />
+            )}
+            {nextPost && (
+              <a
+                href={withBase(`${navBasePath}/${nextPost.slug}/`)}
+                class="group block py-2 text-left transition-colors sm:text-right"
+              >
+                <p class="text-xs text-[var(--accent)]">
+                  Next{nextPost.part !== undefined ? ` · Part ${nextPost.part}` : ''}
+                  {nextPost.readingTime ? ` · ${nextPost.readingTime}` : ''} &rarr;
+                </p>
+                <p class="mt-1.5 text-base font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                  {nextPost.title}
+                </p>
+              </a>
+            )}
+          </nav>
+        )
+      }
+
+      {
+        related.length > 0 && (
+          <section class="mt-14 border-t border-[var(--border)] pt-10">
+            <h2 class="text-lg font-semibold text-[var(--text-primary)]">
+              Related reading
+            </h2>
+            <div class="mt-4 divide-y divide-[var(--border)]">
+              {related.map((item) => (
+                <a
+                  href={withBase(`/blog/${item.slug}/`)}
+                  class="group flex flex-col justify-between gap-1 py-3.5 transition-colors hover:bg-[var(--surface)] sm:flex-row sm:items-baseline sm:px-3"
+                >
+                  <span class="text-[0.95rem] font-medium text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                    {item.title}
+                  </span>
+                  <span class="shrink-0 text-xs text-[var(--text-muted)]">
+                    {item.category} · {item.readingTime}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
+    </div>
+
+    <!-- Right Rail: Sticky Table of Contents -->
+    <div class="reading-rail-right">
+      <TableOfContents headings={headings} variant="rail" />
+      <button
+        type="button"
+        id="scroll-top-btn"
+        class="mt-6 inline-flex items-center gap-1.5 pl-4 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
+      >
+        <span aria-hidden="true">&uarr;</span>
+        <span>Back to top</span>
+      </button>
     </div>
   </div>
-
-  {
-    related.length > 0 && (
-      <section class="mt-16 border-t border-[#263241] pt-10">
-        <h2 class="font-mono text-sm font-semibold uppercase tracking-wider text-[#39FF88]">
-          Related Research &amp; Articles
-        </h2>
-        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {related.map((item) => (
-            <a
-              href={`/blog/${item.slug}/`}
-              class="rounded-xl border border-[#263241] bg-[#111923] p-4 transition-colors hover:border-[#36D6E8]"
-            >
-              <p class="font-mono text-[11px] text-[#36D6E8]">
-                {item.category} · {item.readingTime}
-              </p>
-              <h3 class="mt-2 text-sm font-semibold text-[#E5E7EB]">{item.title}</h3>
-            </a>
-          ))}
-        </div>
-      </section>
-    )
-  }
 </BaseLayout>
+
+<script>
+  import { enhanceTechnicalContent } from '../scripts/enhanceProse';
+
+  const topBar = document.getElementById('reading-progress-bar');
+  const sideBar = document.getElementById('sidebar-progress-fill');
+  const pctLabel = document.getElementById('reading-percent');
+  const remLabel = document.getElementById('reading-remaining');
+  const articleEl = document.getElementById('article-body');
+  const scrollTopBtn = document.getElementById('scroll-top-btn');
+  const copyLinkBtn = document.getElementById('copy-article-link');
+  const totalMins = Number(articleEl?.dataset.totalMins || '5');
+
+  function updateReadingProgress() {
+    if (!articleEl) return;
+    const rect = articleEl.getBoundingClientRect();
+    const total = Math.max(1, articleEl.offsetHeight - window.innerHeight * 0.6);
+    const scrolled = Math.min(total, Math.max(0, -rect.top + 100));
+    const pct = Math.round((scrolled / total) * 100);
+    const minsLeft = Math.max(0, Math.ceil(totalMins * (1 - pct / 100)));
+
+    if (topBar) topBar.style.width = `${pct}%`;
+    if (sideBar) sideBar.style.width = `${pct}%`;
+    if (pctLabel) pctLabel.textContent = `${pct}%`;
+    if (remLabel) remLabel.textContent = pct >= 98 ? 'Finished' : `~${minsLeft} min left`;
+  }
+
+  scrollTopBtn?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  copyLinkBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyLinkBtn.textContent = 'Link copied';
+      setTimeout(() => {
+        copyLinkBtn.textContent = 'Copy link';
+      }, 1600);
+    } catch {
+      copyLinkBtn.textContent = 'Copy failed';
+    }
+  });
+
+  window.addEventListener('scroll', updateReadingProgress, { passive: true });
+  window.addEventListener('resize', updateReadingProgress, { passive: true });
+  updateReadingProgress();
+  enhanceTechnicalContent(articleEl);
+</script>

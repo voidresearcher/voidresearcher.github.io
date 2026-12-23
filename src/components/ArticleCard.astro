@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../data/site';
+
 interface Props {
   slug: string;
   title: string;
@@ -8,6 +10,8 @@ interface Props {
   readingTime: string;
   tags: string[];
   difficulty?: string;
+  part?: number;
+  series?: string;
 }
 
 const {
@@ -18,7 +22,8 @@ const {
   category,
   readingTime,
   tags,
-  difficulty,
+  part,
+  series,
 } = Astro.props;
 
 const formattedDate = pubDate.toLocaleDateString('en-US', {
@@ -34,39 +39,26 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
   data-description={description.toLowerCase()}
   data-category={category}
   data-tags={tags.join('|').toLowerCase()}
-  class="group flex h-full flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#36D6E8]/60"
+  class="group grid grid-cols-12 items-baseline gap-y-2 border-b border-[var(--border)] py-6 transition-colors hover:bg-[var(--surface)] sm:gap-x-8 sm:px-3"
 >
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-      <span class="rounded border border-[#36D6E8]/30 bg-[#36D6E8]/10 px-2 py-0.5 text-[#36D6E8]">
-        {category}
-      </span>
-      <span class="text-[#8B949E]">
-        <time datetime={pubDate.toISOString()}>{formattedDate}</time> · {readingTime}
-      </span>
-    </div>
-
-    <h3 class="mt-3.5 text-lg font-bold leading-snug tracking-tight text-[#E5E7EB] transition-colors group-hover:text-[#39FF88]">
-      <a href={`/blog/${slug}/`}>{title}</a>
-    </h3>
-
-    <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-[#8B949E]">
-      {description}
+  <div class="col-span-12 space-y-0.5 text-[0.84375rem] text-[var(--text-muted)] lg:col-span-3">
+    <p><time datetime={pubDate.toISOString()}>{formattedDate}</time></p>
+    <p>{readingTime}</p>
+    <p class="text-[var(--accent)]">
+      {category}
+      {series && part !== undefined ? ` · Part ${part}` : ''}
     </p>
   </div>
 
-  <div class="mt-5 flex items-center justify-between border-t border-[#263241] pt-3.5">
-    <div class="flex flex-wrap gap-1.5">
-      {
-        tags.slice(0, 3).map((tag) => (
-          <span class="font-mono text-[11px] text-[#8B949E]">#{tag}</span>
-        ))
-      }
-    </div>
-    {
-      difficulty && (
-        <span class="font-mono text-[11px] uppercase text-[#39FF88]/85">{difficulty}</span>
-      )
-    }
+  <div class="col-span-12 min-w-0 lg:col-span-9">
+    <h3 class="text-xl font-semibold leading-snug tracking-tight text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+      <a href={withBase(`/blog/${slug}/`)} class="focus:outline-none">
+        {title}
+      </a>
+    </h3>
+
+    <p class="mt-2 max-w-[66ch] text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+      {description}
+    </p>
   </div>
 </article>

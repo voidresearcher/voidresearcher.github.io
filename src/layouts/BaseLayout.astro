@@ -1,7 +1,8 @@
 ---
 import BaseHead from '../components/BaseHead.astro';
-import Header from '../components/Header.astro';
+import TopBar from '../components/TopBar.astro';
 import Footer from '../components/Footer.astro';
+import CommandPalette from '../components/CommandPalette.astro';
 
 interface Props {
   title: string;
@@ -14,33 +15,48 @@ interface Props {
   noindex?: boolean;
   schemaType?: 'WebSite' | 'Person' | 'TechArticle' | 'SoftwareSourceCode';
   repoUrl?: string;
+  wide?: boolean;
 }
 
 const props = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <BaseHead {...props} />
+    <script is:inline>
+      try {
+        const t = localStorage.getItem('site-theme');
+        if (t === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          const m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#f4f5f1');
+        }
+      } catch {}
+    </script>
   </head>
-  <body class="relative min-h-screen bg-[#080B10] text-[#E5E7EB] antialiased">
+  <body class="flex min-h-screen flex-col bg-[var(--page)] text-[var(--text-secondary)]">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-[#39FF88] focus:bg-[#0D121A] focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:text-[#39FF88]"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xs focus:border focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--text-primary)]"
     >
-      Skip to content
+      Skip to main content
     </a>
 
-    <div class="pointer-events-none fixed inset-0 -z-10 bg-cyber-grid opacity-45" aria-hidden="true"></div>
-    <div class="pointer-events-none fixed inset-0 -z-10 bg-cyber-radial" aria-hidden="true"></div>
+    <TopBar wide={props.wide} />
 
-    <Header />
-
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+    <main
+      id="main-content"
+      class:list={[
+        'mx-auto w-full flex-1 py-10 lg:py-12',
+        props.wide ? 'max-w-none px-4 sm:px-6 xl:px-7' : 'max-w-[var(--container-max)] px-5 sm:px-8',
+      ]}
+    >
       <slot />
     </main>
 
-    <Footer />
+    <Footer wide={props.wide} />
+    <CommandPalette />
   </body>
 </html>

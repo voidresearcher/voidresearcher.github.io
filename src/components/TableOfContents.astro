@@ -7,26 +7,50 @@ interface Heading {
 
 interface Props {
   headings: Heading[];
+  variant?: 'rail' | 'mobile';
 }
 
-const { headings } = Astro.props;
+const { headings, variant = 'rail' } = Astro.props;
 const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 ---
 
 {
-  filtered.length > 0 && (
-    <aside aria-label="Table of contents" class="rounded-lg border border-[#263241] bg-[#0D121A] p-4">
-      <p class="mb-3 font-mono text-xs font-semibold uppercase tracking-wider text-[#39FF88]">
-        On This Page
-      </p>
-      <nav>
-        <ul class="space-y-1.5 text-xs">
+  filtered.length > 0 && variant === 'mobile' && (
+    <details class="toc-disclosure mb-8 border border-[var(--border)] bg-[var(--surface)] lg:hidden">
+      <summary class="flex items-center justify-between px-4 py-3 text-sm font-medium text-[var(--text-primary)]">
+        <span>On this page</span>
+        <span class="font-log text-xs text-[var(--text-muted)]">{filtered.length} sections</span>
+      </summary>
+      <nav aria-label="Table of contents" class="border-t border-[var(--border)] px-4 py-3">
+        <ul class="space-y-1.5 text-sm leading-snug">
           {filtered.map((h) => (
-            <li class={h.depth === 3 ? 'pl-3 border-l border-[#263241]' : ''}>
+            <li class={h.depth === 3 ? 'pl-3' : ''}>
+              <a
+                href={`#${h.slug}`}
+                class="block py-0.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+  )
+}
+
+{
+  filtered.length > 0 && variant === 'rail' && (
+    <aside aria-label="Table of contents" class="max-h-[calc(100vh-8rem)] overflow-y-auto border-l border-[var(--border)] pl-4 pr-2">
+      <p class="mb-3 text-xs font-medium text-[var(--text-muted)]">On this page</p>
+      <nav>
+        <ul class="space-y-1.5 text-[0.84375rem] leading-snug">
+          {filtered.map((h) => (
+            <li class={h.depth === 3 ? 'pl-3' : ''}>
               <a
                 href={`#${h.slug}`}
                 data-toc-link={h.slug}
-                class="block py-0.5 text-[#8B949E] transition-colors hover:text-[#36D6E8]"
+                class="-ml-[17px] block border-l-2 border-transparent py-0.5 pl-4 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
               >
                 {h.text}
               </a>
@@ -48,9 +72,11 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     const setActive = (id: string) => {
       tocLinks.forEach((link) => {
         const isCurrent = link.dataset.tocLink === id;
-        link.classList.toggle('text-[#39FF88]', isCurrent);
+        link.classList.toggle('border-[var(--accent)]', isCurrent);
+        link.classList.toggle('text-[var(--accent)]', isCurrent);
         link.classList.toggle('font-medium', isCurrent);
-        link.classList.toggle('text-[#8B949E]', !isCurrent);
+        link.classList.toggle('border-transparent', !isCurrent);
+        link.classList.toggle('text-[var(--text-muted)]', !isCurrent);
       });
     };
 
@@ -63,7 +89,7 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           }
         }
       },
-      { rootMargin: '-90px 0px -65% 0px', threshold: 0.1 }
+      { rootMargin: '-80px 0px -65% 0px', threshold: 0.1 }
     );
 
     headings.forEach((h) => observer.observe(h));

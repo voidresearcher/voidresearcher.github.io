@@ -1,0 +1,275 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
+import { estimateReadingTime, withBase } from '../../data/site';
+
+export async function getStaticPaths() {
+  const chapters = (await getCollection('playbook')).sort((a, b) => a.data.chapter - b.data.chapter);
+  return chapters.map((chapter, idx) => ({
+    params: { slug: chapter.id },
+    props: {
+      chapter,
+      allChapters: chapters,
+      prevChapter: idx > 0 ? chapters[idx - 1] : undefined,
+      nextChapter: idx < chapters.length - 1 ? chapters[idx + 1] : undefined,
+    },
+  }));
+}
+
+const { chapter, allChapters, prevChapter, nextChapter } = Astro.props;
+const { Content, headings } = await render(chapter);
+const readingTime = estimateReadingTime(chapter.body ?? '');
+const totalMinutes = Math.max(1, parseInt(readingTime, 10) || 5);
+---
+
+<BaseLayout
+  title={`Ch. ${String(chapter.data.chapter).padStart(2, '0')} — ${chapter.data.title}`}
+  description={chapter.data.description}
+  type="article"
+  pubDate={chapter.data.pubDate}
+  tags={chapter.data.tags}
+  schemaType="TechArticle"
+  wide={true}
+>
+  <div
+    id="reading-progress-bar"
+    aria-hidden="true"
+    class="fixed left-0 top-[var(--header-height)] z-30 h-[2px] w-0 bg-[var(--accent)]"
+  ></div>
+
+  <div class="playbook-shell">
+    <!-- Left Rail: Playbook Chapter Playlist (wide desktop only) -->
+    <aside class="reading-rail-left">
+      <div class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
+        <p class="mb-3 text-xs font-medium text-[var(--text-muted)]">
+          Playbook chapters
+        </p>
+        <nav aria-label="Playbook chapters">
+          <ol class="space-y-0.5 border-l border-[var(--border)] text-sm">
+            {
+              allChapters.map((ch) => {
+                const isCurrent = ch.id === chapter.id;
+                return (
+                  <li>
+                    <a
+                      href={withBase(`/playbook/${ch.id}/`)}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      class:list={[
+                        '-ml-px flex items-baseline gap-2.5 border-l-2 py-1.5 pl-3.5 transition-colors',
+                        isCurrent
+                          ? 'border-[var(--accent)] font-medium text-[var(--text-primary)]'
+                          : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      ]}
+                    >
+                      <span class="font-log shrink-0 text-xs text-[var(--text-muted)]">
+                        {String(ch.data.chapter).padStart(2, '0')}
+                      </span>
+                      <span class="leading-snug">{ch.data.title}</span>
+                    </a>
+                  </li>
+                );
+              })
+            }
+          </ol>
+        </nav>
+
+        <div class="mt-6 border-t border-[var(--border)] pt-4">
+          <a
+            href={withBase('/playbook/')}
+            class="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
+          >
+            <span aria-hidden="true">&larr;</span>
+            <span>All chapters</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Reading Column (Wide Playbook Canvas) -->
+    <div class="mx-auto w-full max-w-[1080px] min-w-0">
+      <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+        <a href={withBase('/')} class="transition-colors hover:text-[var(--text-primary)]">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href={withBase('/playbook/')} class="transition-colors hover:text-[var(--text-primary)]">Playbook</a>
+        <span aria-hidden="true">/</span>
+        <span class="truncate text-[var(--text-secondary)]">Chapter {String(chapter.data.chapter).padStart(2, '0')}</span>
+      </nav>
+
+      <header class="mb-10 border-b border-[var(--border)] pb-8">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[var(--text-muted)]">
+            <span class="font-log font-medium text-[var(--accent)]">
+              Chapter {String(chapter.data.chapter).padStart(2, '0')} of {allChapters.length}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{chapter.data.phase}</span>
+            <span aria-hidden="true">·</span>
+            <span>{readingTime}</span>
+            <span aria-hidden="true">·</span>
+            <span class="capitalize">{chapter.data.difficulty}</span>
+          </p>
+
+          <button
+            type="button"
+            id="copy-chapter-link"
+            class="text-xs text-[var(--text-muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-primary)]"
+            aria-live="polite"
+          >
+            Copy link
+          </button>
+        </div>
+
+        <h1 class="mt-4 text-[length:var(--text-article-title)] font-bold leading-[1.12] tracking-[-0.028em] text-[var(--text-primary)]">
+          {chapter.data.title}
+        </h1>
+
+        <p class="mt-4 max-w-[76ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">
+          {chapter.data.description}
+        </p>
+
+        {
+          chapter.data.relatedLinks.length > 0 && (
+            <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+              <span class="text-xs text-[var(--text-muted)]">Deep dives:</span>
+              {chapter.data.relatedLinks.map((link) => (
+                <a
+                  href={withBase(link.href)}
+                  class="font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          )
+        }
+      </header>
+
+      <!-- Compact chapter switcher for laptop / tablet / mobile -->
+      <details class="toc-disclosure reading-chapters-mobile mb-4 border border-[var(--border)] bg-[var(--surface)]">
+        <summary class="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
+          <span>Playbook chapters</span>
+          <span class="font-log text-xs text-[var(--text-muted)]">
+            Ch. {String(chapter.data.chapter).padStart(2, '0')} / {allChapters.length}
+          </span>
+        </summary>
+        <nav aria-label="Playbook chapters" class="border-t border-[var(--border)] px-4 py-3">
+          <ol class="space-y-1 text-sm">
+            {
+              allChapters.map((ch) => {
+                const isCurrent = ch.id === chapter.id;
+                return (
+                  <li>
+                    <a
+                      href={withBase(`/playbook/${ch.id}/`)}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      class:list={[
+                        'flex items-baseline gap-2.5 py-1 transition-colors',
+                        isCurrent
+                          ? 'font-medium text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      ]}
+                    >
+                      <span class="font-log shrink-0 text-xs text-[var(--text-muted)]">
+                        {String(ch.data.chapter).padStart(2, '0')}
+                      </span>
+                      <span class="leading-snug">{ch.data.title}</span>
+                    </a>
+                  </li>
+                );
+              })
+            }
+          </ol>
+        </nav>
+      </details>
+
+      <TableOfContents headings={headings} variant="mobile" />
+
+      <article id="article-body" data-total-mins={totalMinutes} class="prose-journal prose-playbook min-w-0">
+        <Content />
+      </article>
+
+      {
+        (prevChapter || nextChapter) && (
+          <nav
+            aria-label="Playbook sequence"
+            class="mt-16 grid grid-cols-1 gap-6 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
+          >
+            {prevChapter ? (
+              <a href={withBase(`/playbook/${prevChapter.id}/`)} class="group block py-2 transition-colors">
+                <p class="text-xs text-[var(--text-muted)]">
+                  &larr; Chapter {String(prevChapter.data.chapter).padStart(2, '0')}
+                </p>
+                <p class="mt-1.5 text-base font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                  {prevChapter.data.title}
+                </p>
+              </a>
+            ) : (
+              <div />
+            )}
+            {nextChapter && (
+              <a href={withBase(`/playbook/${nextChapter.id}/`)} class="group block py-2 text-left transition-colors sm:text-right">
+                <p class="text-xs text-[var(--accent)]">
+                  Next: Chapter {String(nextChapter.data.chapter).padStart(2, '0')} &rarr;
+                </p>
+                <p class="mt-1.5 text-base font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                  {nextChapter.data.title}
+                </p>
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </div>
+
+    <!-- Right Rail: Sticky TOC -->
+    <div class="reading-rail-right">
+      <TableOfContents headings={headings} variant="rail" />
+      <button
+        type="button"
+        id="scroll-top-btn"
+        class="mt-6 inline-flex items-center gap-1.5 pl-4 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
+      >
+        <span aria-hidden="true">&uarr;</span>
+        <span>Back to top</span>
+      </button>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { enhanceTechnicalContent } from '../../scripts/enhanceProse';
+
+  const topBar = document.getElementById('reading-progress-bar');
+  const articleEl = document.getElementById('article-body');
+  const scrollTopBtn = document.getElementById('scroll-top-btn');
+  const copyLinkBtn = document.getElementById('copy-chapter-link');
+
+  function updateReadingProgress() {
+    if (!articleEl || !topBar) return;
+    const rect = articleEl.getBoundingClientRect();
+    const total = Math.max(1, articleEl.offsetHeight - window.innerHeight * 0.6);
+    const scrolled = Math.min(total, Math.max(0, -rect.top + 100));
+    topBar.style.width = `${Math.round((scrolled / total) * 100)}%`;
+  }
+
+  scrollTopBtn?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  copyLinkBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyLinkBtn.textContent = 'Link copied';
+      setTimeout(() => {
+        copyLinkBtn.textContent = 'Copy link';
+      }, 1600);
+    } catch {
+      copyLinkBtn.textContent = 'Copy failed';
+    }
+  });
+
+  window.addEventListener('scroll', updateReadingProgress, { passive: true });
+  updateReadingProgress();
+  enhanceTechnicalContent(articleEl);
+</script>

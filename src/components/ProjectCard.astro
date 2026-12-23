@@ -1,5 +1,6 @@
 ---
 import StatusBadge from './StatusBadge.astro';
+import { withBase } from '../data/site';
 
 interface Props {
   slug: string;
@@ -22,64 +23,58 @@ const {
   github,
   ownership,
 } = Astro.props;
+
+const isClassified = status === 'research-concept';
 ---
 
 <article
   data-project-card
   data-categories={categories.join('|')}
-  class="group flex h-full flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#39FF88]/60 hover:bg-[#111923]/95"
+  class="group grid grid-cols-12 items-start gap-y-3 border-b border-[var(--border)] py-6 transition-colors hover:bg-[var(--surface)] sm:gap-x-8 sm:px-3"
 >
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-2">
+  <div class="col-span-12 lg:col-span-4">
+    <div class="flex flex-wrap items-center gap-3 text-xs">
       <StatusBadge status={status} />
-      {ownership && (
-        <span class="font-mono text-[11px] text-[#8B949E]">{ownership}</span>
-      )}
+      {ownership && <span class="text-[var(--text-muted)]">{ownership}</span>}
     </div>
-
-    <h3 class="mt-4 text-lg font-bold tracking-tight text-[#E5E7EB] transition-colors group-hover:text-[#39FF88]">
-      <a href={`/projects/${slug}/`} class="focus:outline-none">
-        {title}
-      </a>
+    <h3 class="mt-2 text-lg font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+      <a href={withBase(`/projects/${slug}/`)}>{title}</a>
     </h3>
-
-    <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">
-      {description}
-    </p>
-
-    <div class="mt-4 flex flex-wrap gap-1.5">
-      {
-        technologies.slice(0, 6).map((tech) => (
-          <span class="rounded border border-[#263241] bg-[#0D121A] px-2 py-0.5 font-mono text-[11px] text-[#36D6E8]">
-            {tech}
-          </span>
-        ))
-      }
-    </div>
   </div>
 
-  <div class="mt-5 flex items-center justify-between border-t border-[#263241] pt-4 font-mono text-xs">
-    <a
-      href={`/projects/${slug}/`}
-      class="inline-flex items-center gap-1.5 text-[#39FF88] transition-colors hover:text-[#36D6E8]"
-    >
-      <span>Architecture &amp; Details</span>
-      <span aria-hidden="true">-&gt;</span>
-    </a>
+  <div class="col-span-12 lg:col-span-5">
+    <p class="text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+    {
+      technologies.length > 0 && (
+        <p class="font-log mt-2 text-xs text-[var(--text-muted)]">
+          {technologies.slice(0, 6).join(' · ')}
+        </p>
+      )
+    }
+  </div>
 
+  <div class="col-span-12 flex flex-wrap items-center gap-5 text-sm lg:col-span-3 lg:justify-end">
+    <a
+      href={withBase(`/projects/${slug}/`)}
+      class="font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+    >
+      {isClassified ? 'Read brief' : 'Architecture'}
+    </a>
     {
       github ? (
         <a
           href={github}
           target="_blank"
           rel="noopener noreferrer"
-          class="text-[#8B949E] transition-colors hover:text-[#E5E7EB]"
+          class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           aria-label={`View ${title} source code on GitHub`}
         >
-          GitHub ↗
+          GitHub
         </a>
       ) : (
-        <span class="text-[#8B949E]/70">No public repo</span>
+        <span class="redacted-bar font-log text-xs" aria-label="Classified repository link">
+          UNPUBLISHED_REPO
+        </span>
       )
     }
   </div>

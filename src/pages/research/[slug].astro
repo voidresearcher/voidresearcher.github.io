@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
+import { withBase } from '../../data/site';
 
 export async function getStaticPaths() {
   const notes = await getCollection('research');
@@ -15,6 +16,11 @@ export async function getStaticPaths() {
 const { note } = Astro.props;
 const { Content, headings } = await render(note);
 const { title, description, pubDate, category, status, tags, relatedRepo, relatedArticle } = note.data;
+const formattedDate = pubDate.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
 ---
 
 <BaseLayout
@@ -24,62 +30,93 @@ const { title, description, pubDate, category, status, tags, relatedRepo, relate
   pubDate={pubDate}
   tags={tags}
   schemaType="TechArticle"
+  wide={true}
 >
-  <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 font-mono text-xs text-[#8B949E]">
-    <a href="/" class="hover:text-[#39FF88]">~</a>
-    <span aria-hidden="true">/</span>
-    <a href="/research/" class="hover:text-[#39FF88]">Research</a>
-    <span aria-hidden="true">/</span>
-    <span class="truncate text-[#E5E7EB]">{title}</span>
-  </nav>
-
-  <header class="mb-10 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="rounded border border-[#36D6E8]/40 bg-[#36D6E8]/10 px-2.5 py-0.5 font-mono text-xs text-[#36D6E8]">
-        {category}
-      </span>
-      <StatusBadge status={status} />
-    </div>
-
-    <h1 class="mt-4 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">{title}</h1>
-    <p class="mt-3 max-w-3xl text-base leading-relaxed text-[#8B949E]">{description}</p>
-
-    <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-[#263241] pt-4 font-mono text-xs">
-      {
-        relatedRepo && (
+  <div class="reading-shell">
+    <aside class="reading-rail-left">
+      <div class="sticky top-24 border-t border-[var(--border)] pt-4 text-sm">
+        <p class="text-xs font-medium text-[var(--text-muted)]">
+          Domain brief
+        </p>
+        <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
+          Notes synthesized from verified repositories and isolated VM telemetry.
+        </p>
+        <div class="mt-4 border-t border-[var(--border)] pt-4">
           <a
-            href={relatedRepo}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="rounded border border-[#263241] bg-[#111923] px-3 py-1.5 text-[#39FF88] hover:border-[#39FF88]"
+            href={withBase('/research/')}
+            class="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
           >
-            Linked Repository ↗
+            <span aria-hidden="true">&larr;</span>
+            <span>All briefs</span>
           </a>
-        )
-      }
-      {
-        relatedArticle && (
-          <a
-            href={relatedArticle}
-            class="rounded border border-[#263241] bg-[#111923] px-3 py-1.5 text-[#36D6E8] hover:border-[#36D6E8]"
-          >
-            Full Technical Article -&gt;
-          </a>
-        )
-      }
-    </div>
-  </header>
-
-  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-    <article class="prose-cyber min-w-0">
-      <Content />
-    </article>
-
-    <div class="space-y-6 lg:sticky lg:top-24 lg:self-start">
-      <TableOfContents headings={headings} />
-      <div class="rounded-lg border border-[#263241] bg-[#0D121A] p-4 font-mono text-xs">
-        <a href="/research/" class="text-[#39FF88] hover:underline">&lt;- Back to Research Index</a>
+        </div>
       </div>
+    </aside>
+
+    <div class="mx-auto w-full max-w-[960px] min-w-0">
+      <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+        <a href={withBase('/')} class="transition-colors hover:text-[var(--text-primary)]">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href={withBase('/research/')} class="transition-colors hover:text-[var(--text-primary)]">Research</a>
+        <span aria-hidden="true">/</span>
+        <span class="truncate text-[var(--text-secondary)]">{title}</span>
+      </nav>
+
+      <header class="mb-10 border-b border-[var(--border)] pb-8">
+        <div class="flex flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
+          <StatusBadge status={status} />
+          <span aria-hidden="true">·</span>
+          <span class="font-medium text-[var(--accent)]">{category}</span>
+          <span aria-hidden="true">·</span>
+          <span>{formattedDate}</span>
+        </div>
+
+        <h1 class="mt-4 text-[length:var(--text-article-title)] font-bold leading-[1.12] tracking-[-0.028em] text-[var(--text-primary)]">
+          {title}
+        </h1>
+        <p class="mt-4 max-w-[66ch] text-[1.0625rem] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+
+        <div class="mt-6 flex flex-wrap items-center gap-4 pt-2 text-sm">
+          {
+            relatedArticle && (
+              <a
+                href={withBase(relatedArticle)}
+                class="inline-flex items-center gap-2 rounded-xs bg-[var(--accent)] px-4 py-2 font-medium text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+              >
+                <span>Read full write-up</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            )
+          }
+          {
+            relatedRepo && (
+              <a
+                href={relatedRepo}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-xs border border-[var(--border-strong)] px-4 py-2 font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+              >
+                <span>Linked repository</span>
+              </a>
+            )
+          }
+        </div>
+      </header>
+
+      <TableOfContents headings={headings} variant="mobile" />
+
+      <article id="article-body" class="prose-journal min-w-0">
+        <Content />
+      </article>
+    </div>
+
+    <div class="reading-rail-right">
+      <TableOfContents headings={headings} variant="rail" />
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  import { enhanceTechnicalContent } from '../../scripts/enhanceProse';
+  enhanceTechnicalContent(document.getElementById('article-body'));
+</script>

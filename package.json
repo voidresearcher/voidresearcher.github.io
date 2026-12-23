@@ -1,5 +1,5 @@
 {
-  "name": "nimesh-nakum-portfolio",
+  "name": "nimesh-nakum-research",
   "type": "module",
   "version": "1.0.0",
   "engines": {
@@ -18,8 +18,11 @@
     "@astrojs/mdx": "^4.3.0",
     "@astrojs/rss": "^4.0.12",
     "@astrojs/sitemap": "^3.3.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/inter": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/space-grotesk": "^5.3.0",
     "@tailwindcss/vite": "^4.1.4",
     "astro": "^5.7.10",
     "astro-expressive-code": "^0.41.1",

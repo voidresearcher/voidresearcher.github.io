@@ -1,0 +1,144 @@
+/* ==========================================================================
+ * Technical Publication Design Tokens
+ * Mineral-charcoal dark default + warm-mineral-paper light theme.
+ * Single restrained accent family: muted mineral sage.
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Typography — coherent 2-family editorial/technical pairing */
+  --font-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type Scale — unmistakable semantic hierarchy */
+  --text-display: clamp(2.35rem, 4.4vw, 3.35rem);
+  --text-page-title: clamp(2rem, 3.5vw, 2.8rem);
+  --text-article-title: clamp(2.25rem, 3.8vw, 3.1rem); /* ~36–49.6px H1 */
+  --text-h2: clamp(1.65rem, 2.3vw, 2.0rem);           /* ~26.4–32px H2 */
+  --text-h3: clamp(1.28rem, 1.65vw, 1.48rem);         /* ~20.5–23.7px H3 */
+  --text-h4: 1.125rem;                                /* 18px H4 (> body) */
+  --text-body: 1.0625rem;                             /* 17px comfortable long-form */
+  --text-body-sm: 0.9375rem;                          /* 15px supporting/table copy */
+  --text-meta: 0.875rem;                              /* 14px captions/metadata */
+  --text-code: 0.875rem;                              /* 14px code */
+
+  /* Reading Measure & Leading */
+  --leading-body: 1.72;
+  --leading-ui: 1.58;
+  --leading-heading: 1.2;
+  --reader-measure: 76ch;
+  --playbook-measure: 84ch;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Layout Containers */
+  --header-height: 3.75rem; /* 60px compact bar */
+  --container-max: 1140px;
+  --container-wide: 1420px;
+
+  /* Shape Language — square or subtly rounded */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+
+  /* Motion — small, fast, purposeful */
+  --duration-fast: 140ms;
+  --duration-state: 180ms;
+  --duration-menu: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Dark Theme (Default): Deep Mineral Charcoal + Muted Sage */
+  --page: #101312;
+  --surface: #141916;
+  --surface-raised: #171d19;
+  --surface-hover: #1d2520;
+  --backdrop: rgba(8, 11, 10, 0.8);
+
+  --text-primary: #e7eae6;
+  --text-heading-sub: #d4dcd5;
+  --text-secondary: #aeb6af;
+  --text-muted: #848f87; /* WCAG AA >= 5.3:1 on #101312 */
+
+  --border: #29332e;
+  --border-strong: #3a4841;
+
+  --accent: #9db99e;
+  --accent-hover: #b7cfb6;
+  --accent-ink: #0f1311;
+  --accent-subtle: rgba(157, 185, 158, 0.11);
+  --accent-border: rgba(157, 185, 158, 0.34);
+
+  --code-bg: #141a17;
+  --code-inline-bg: #1b231e;
+  --code-text: #dfe4df;
+
+  /* Redacted treatment for intentionally restricted items */
+  --redacted-bg: #080a09;
+  --redacted-ink: #080a09;
+  --redacted-label: #e7eae6;
+  --redacted-border: #303b35;
+
+  /* Semantic aliases */
+  --bg-canvas: var(--page);
+  --bg-header: var(--page);
+  --bg-surface: var(--surface);
+  --bg-elevated: var(--surface-raised);
+  --bg-hover: var(--surface-hover);
+  --bg-backdrop: var(--backdrop);
+  --border-subtle: var(--border);
+  --text-heading: var(--text-primary);
+  --text-body: var(--text-secondary);
+  --text-dim: var(--text-muted);
+  --accent-soft: var(--accent);
+  --accent-btn: var(--accent);
+  --accent-btn-hover: var(--accent-hover);
+  --accent-bg: var(--accent-subtle);
+  --code-header-bg: var(--surface-raised);
+  --code-border: var(--border);
+  --topbar-height: var(--header-height);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  /* Light Theme: Warm Mineral Paper + Forest Sage */
+  --page: #f4f5f1;
+  --surface: #eceee9;
+  --surface-raised: #e4e7e0;
+  --surface-hover: #dce1d7;
+  --backdrop: rgba(28, 34, 30, 0.46);
+
+  --text-primary: #1c221e;
+  --text-heading-sub: #2b352e;
+  --text-secondary: #434d46;
+  --text-muted: #5b655e; /* WCAG AA >= 5.3:1 on #F4F5F1 */
+
+  --border: #d2d8ce;
+  --border-strong: #b6bfb2;
+
+  --accent: #3e5c45;
+  --accent-hover: #2d4533;
+  --accent-ink: #f8f9f7;
+  --accent-subtle: rgba(62, 92, 69, 0.09);
+  --accent-border: rgba(62, 92, 69, 0.3);
+
+  --code-bg: #e9ece6;
+  --code-inline-bg: #e1e5dd;
+  --code-text: #1c221e;
+
+  --redacted-bg: #1c221e;
+  --redacted-ink: #1c221e;
+  --redacted-label: #f4f5f1;
+  --redacted-border: #333c36;
+}

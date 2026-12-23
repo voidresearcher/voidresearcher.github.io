@@ -1,0 +1,54 @@
+---
+import { getCollection, render } from 'astro:content';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import { estimateReadingTime } from '../../data/site';
+
+export async function getStaticPaths() {
+  const labNotes = (await getCollection('labs')).sort((a, b) => a.data.order - b.data.order);
+  return labNotes.map((lab, index) => ({
+    params: { slug: lab.id },
+    props: {
+      lab,
+      prevPost:
+        index > 0
+          ? {
+              slug: labNotes[index - 1].id,
+              title: labNotes[index - 1].data.title,
+              readingTime: estimateReadingTime(labNotes[index - 1].body ?? ''),
+            }
+          : undefined,
+      nextPost:
+        index < labNotes.length - 1
+          ? {
+              slug: labNotes[index + 1].id,
+              title: labNotes[index + 1].data.title,
+              readingTime: estimateReadingTime(labNotes[index + 1].body ?? ''),
+            }
+          : undefined,
+    },
+  }));
+}
+
+const { lab, prevPost, nextPost } = Astro.props;
+const { Content, headings } = await render(lab);
+const readingTime = estimateReadingTime(lab.body ?? '');
+---
+
+<ArticleLayout
+  title={lab.data.title}
+  description={lab.data.description}
+  pubDate={lab.data.pubDate}
+  category={`${lab.data.platform} · ${lab.data.os}`}
+  difficulty={lab.data.difficulty}
+  readingTime={readingTime}
+  tags={lab.data.tags}
+  headings={headings}
+  prevPost={prevPost}
+  nextPost={nextPost}
+  backHref="/labs/"
+  backLabel="Back to Labs"
+  navBasePath="/labs"
+  currentSlug={lab.id}
+>
+  <Content />
+</ArticleLayout>

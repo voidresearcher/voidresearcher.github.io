@@ -1,7 +1,7 @@
 import rss from '@astrojs/rss';
 import { getCollection } from 'astro:content';
 import type { APIContext } from 'astro';
-import { SITE } from '../data/site';
+import { SITE, withBase } from '../data/site';
 
 export async function GET(context: APIContext) {
   const blog = await getCollection('blog');
@@ -12,14 +12,14 @@ export async function GET(context: APIContext) {
       title: post.data.title,
       pubDate: post.data.pubDate,
       description: post.data.description,
-      link: `/blog/${post.id}/`,
+      link: withBase(`/blog/${post.id}/`),
       categories: [post.data.category, ...post.data.tags],
     })),
     ...research.map((note) => ({
       title: `[Research] ${note.data.title}`,
       pubDate: note.data.pubDate,
       description: note.data.description,
-      link: `/research/${note.id}/`,
+      link: withBase(`/research/${note.id}/`),
       categories: [note.data.category, ...note.data.tags],
     })),
   ].sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());

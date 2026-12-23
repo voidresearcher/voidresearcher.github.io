@@ -1,229 +1,118 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import TerminalHero from '../components/TerminalHero.astro';
-import SectionHeader from '../components/SectionHeader.astro';
-import ProjectCard from '../components/ProjectCard.astro';
-import ArticleCard from '../components/ArticleCard.astro';
-import ResearchCard from '../components/ResearchCard.astro';
-import { SITE, TECHNICAL_INTERESTS, estimateReadingTime } from '../data/site';
+import OffensiveHero from '../components/OffensiveHero.astro';
+import { SITE, estimateReadingTime, withBase } from '../data/site';
 
-const projects = (await getCollection('projects'))
-  .sort((a, b) => a.data.order - b.data.order)
-  .filter((p) => p.data.featured)
-  .slice(0, 3);
+const allBlog = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const playbookChapters = await getCollection('playbook');
+const labWalkthroughs = await getCollection('labs');
+const projects = await getCollection('projects');
 
-const researchNotes = (await getCollection('research'))
-  .sort((a, b) => a.data.order - b.data.order)
-  .slice(0, 3);
+const featured = allBlog.filter((a) => a.data.featured);
+const picks = (featured.length >= 4 ? featured : allBlog).slice(0, 4);
 
-const articles = (await getCollection('blog'))
-  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-  .slice(0, 4);
+function formatDate(date: Date): string {
+  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+const EXPLORE_TRACKS = [
+  {
+    index: '01',
+    title: 'Offensive Security Playbook',
+    summary: `${playbookChapters.length}-chapter sequential curriculum from recon and web exploitation to AD attacks and red-team ops.`,
+    href: '/playbook/',
+    cta: 'Open playbook',
+  },
+  {
+    index: '02',
+    title: 'Labs & Walkthroughs',
+    summary: `${labWalkthroughs.length} hands-on HTB and Active Directory walkthroughs paired with isolated VM topologies.`,
+    href: '/labs/',
+    cta: 'Browse labs',
+  },
+  {
+    index: '03',
+    title: 'Projects & Tooling',
+    summary: `${projects.length} tracked security tools and research repos including ReflexionX, SWATH, and Windows kernel labs.`,
+    href: '/projects/',
+    cta: 'View projects',
+  },
+];
 ---
 
 <BaseLayout title={SITE.title} description={SITE.description} schemaType="Person">
-  <!-- HERO -->
-  <section class="grid items-center gap-10 pb-16 pt-4 lg:grid-cols-12 lg:pb-20">
-    <div class="lg:col-span-7">
-      <div class="inline-flex items-center gap-2 rounded-full border border-[#263241] bg-[#0D121A] px-3 py-1 font-mono text-xs text-[#39FF88]">
-        <span class="h-1.5 w-1.5 rounded-full bg-[#39FF88] animate-status-dot" aria-hidden="true"></span>
-        <span>{SITE.specialization}</span>
-      </div>
+  <OffensiveHero mode="home" articleCount={allBlog.length} projectCount={projects.length} />
 
-      <h1 class="mt-5 text-4xl font-bold tracking-tight text-[#E5E7EB] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
-        {SITE.headline}
-      </h1>
-
-      <p class="mt-5 max-w-2xl text-base leading-relaxed text-[#8B949E] sm:text-lg">
-        {SITE.subheadline}
-      </p>
-
-      <div class="mt-8 flex flex-wrap items-center gap-3">
-        <a
-          href="/projects/"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#39FF88] bg-[#39FF88]/12 px-5 py-2.5 font-mono text-xs font-semibold text-[#39FF88] transition-colors hover:bg-[#39FF88] hover:text-[#080B10]"
-        >
-          <span>Explore Projects</span>
-          <span aria-hidden="true">-&gt;</span>
-        </a>
-        <a
-          href="/blog/"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#263241] bg-[#0D121A] px-5 py-2.5 font-mono text-xs font-medium text-[#E5E7EB] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
-        >
-          Read Technical Write-ups
-        </a>
-        <a
-          href={SITE.links.github}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-[#263241] bg-transparent px-4 py-2.5 font-mono text-xs text-[#8B949E] transition-colors hover:border-[#8B949E] hover:text-[#E5E7EB]"
-        >
-          GitHub ↗
-        </a>
-        <a
-          href={SITE.links.linkedin}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-[#263241] bg-transparent px-4 py-2.5 font-mono text-xs text-[#8B949E] transition-colors hover:border-[#8B949E] hover:text-[#E5E7EB]"
-        >
-          LinkedIn ↗
-        </a>
-      </div>
-
-      <dl class="mt-10 grid grid-cols-2 gap-4 border-t border-[#263241] pt-6 sm:grid-cols-3">
-        <div>
-          <dt class="font-mono text-[11px] uppercase tracking-wider text-[#8B949E]">Academic Track</dt>
-          <dd class="mt-1 font-mono text-xs font-semibold text-[#E5E7EB]">B.E. Computer Engg.</dd>
-        </div>
-        <div>
-          <dt class="font-mono text-[11px] uppercase tracking-wider text-[#8B949E]">Core Focus</dt>
-          <dd class="mt-1 font-mono text-xs font-semibold text-[#36D6E8]">Windows &amp; AD Security</dd>
-        </div>
-        <div class="col-span-2 sm:col-span-1">
-          <dt class="font-mono text-[11px] uppercase tracking-wider text-[#8B949E]">Research Context</dt>
-          <dd class="mt-1 font-mono text-xs font-semibold text-[#39FF88]">Tooling &amp; Isolated Labs</dd>
-        </div>
-      </dl>
+  <!-- Selected Writing: concise, lively, scannable -->
+  <section class="pt-14 sm:pt-16">
+    <div class="mb-6 flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-3.5">
+      <h2 class="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-[1.4rem]">
+        Selected Writing
+      </h2>
+      <a
+        href={withBase('/blog/')}
+        class="shrink-0 text-sm font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+      >
+        All {allBlog.length} articles &rarr;
+      </a>
     </div>
 
-    <div class="lg:col-span-5">
-      <TerminalHero />
-    </div>
-  </section>
-
-  <!-- FEATURED PROJECTS -->
-  <section class="py-12">
-    <SectionHeader
-      index="01 // TOOLING & LABS"
-      title="Featured Projects"
-      subtitle="Verified security automation pipelines, XSS discovery tooling, and hands-on Windows kernel simulation labs audited directly from source repositories."
-      actionHref="/projects/"
-      actionLabel="View all projects"
-    />
-
-    <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div class="divide-y divide-[var(--border)]">
       {
-        projects.map((project) => (
-          <ProjectCard
-            slug={project.id}
-            title={project.data.title}
-            description={project.data.description}
-            status={project.data.status}
-            categories={project.data.categories}
-            technologies={project.data.technologies}
-            github={project.data.github}
-            ownership={project.data.ownership}
-          />
+        picks.map((article) => (
+          <a
+            href={withBase(`/blog/${article.id}/`)}
+            class="group grid grid-cols-12 items-baseline gap-y-1.5 border-l-2 border-l-transparent py-5 pl-0 pr-3 transition-all duration-150 hover:border-l-[var(--accent)] hover:bg-[var(--surface)] hover:pl-4 sm:gap-x-6"
+          >
+            <span class="font-log col-span-12 text-xs text-[var(--text-muted)] md:col-span-2">
+              {formatDate(article.data.pubDate)}
+            </span>
+
+            <div class="col-span-12 min-w-0 md:col-span-7">
+              <h3 class="text-[1.12rem] font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                {article.data.title}
+              </h3>
+            </div>
+
+            <span class="col-span-12 text-xs text-[var(--text-muted)] md:col-span-3 md:text-right">
+              <span class="text-[var(--accent)]">{article.data.category}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{estimateReadingTime(article.body ?? '').replace(' read', '')}</span>
+            </span>
+          </a>
         ))
       }
     </div>
   </section>
 
-  <!-- RESEARCH HIGHLIGHTS -->
-  <section class="py-12">
-    <SectionHeader
-      index="02 // SECURITY RESEARCH"
-      title="Research Highlights"
-      subtitle="First-principles investigations into Windows API layers, kernel telemetry boundaries, Active Directory authentication, and vulnerability validation."
-      actionHref="/research/"
-      actionLabel="Browse research domains"
-    />
-
-    <div class="grid gap-6 md:grid-cols-3">
+  <!-- Explore: clean 3-item horizontal index (no heavy cards, no redacted clutter) -->
+  <section class="mt-16 border-t border-[var(--border)] pt-12">
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
       {
-        researchNotes.map((note) => (
-          <ResearchCard
-            slug={note.id}
-            title={note.data.title}
-            description={note.data.description}
-            category={note.data.category}
-            status={note.data.status}
-            tags={note.data.tags}
-            relatedRepo={note.data.relatedRepo}
-          />
+        EXPLORE_TRACKS.map((track) => (
+          <a
+            href={withBase(track.href)}
+            class="group flex h-full flex-col justify-between border-t-2 border-t-[var(--border-strong)] pt-5 transition-colors hover:border-t-[var(--accent)]"
+          >
+            <div>
+              <p class="font-log text-xs text-[var(--accent)]">{track.index}</p>
+              <h2 class="mt-2 text-lg font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                {track.title}
+              </h2>
+              <p class="mt-2 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+                {track.summary}
+              </p>
+            </div>
+            <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent)] transition-transform duration-150 group-hover:translate-x-1">
+              <span>{track.cta}</span>
+              <span aria-hidden="true">&rarr;</span>
+            </span>
+          </a>
         ))
       }
-    </div>
-  </section>
-
-  <!-- TECHNICAL INTERESTS -->
-  <section class="py-12">
-    <SectionHeader
-      index="03 // DOMAINS"
-      title="Technical Interests"
-      subtitle="Core engineering and offensive security subjects guiding my tooling, lab environments, and documentation."
-      actionHref="/skills/"
-      actionLabel="Inspect verified skills"
-    />
-
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {
-        TECHNICAL_INTERESTS.map((interest) => (
-          <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-4 transition-colors hover:border-[#36D6E8]/50">
-            <span class="font-mono text-[11px] text-[#39FF88]">{interest.code}</span>
-            <h3 class="mt-1.5 text-sm font-semibold text-[#E5E7EB]">{interest.title}</h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[#8B949E]">{interest.summary}</p>
-          </div>
-        ))
-      }
-    </div>
-  </section>
-
-  <!-- LATEST ARTICLES -->
-  <section class="py-12">
-    <SectionHeader
-      index="04 // WRITE-UPS & NOTES"
-      title="Latest Articles"
-      subtitle="Published deep dives across Windows Internals, Reflective DLL Injection, BYOVD, and Active Directory authentication."
-      actionHref="/blog/"
-      actionLabel="View all articles"
-    />
-
-    <div class="grid gap-6 md:grid-cols-2">
-      {
-        articles.map((article) => (
-          <ArticleCard
-            slug={article.id}
-            title={article.data.title}
-            description={article.data.description}
-            pubDate={article.data.pubDate}
-            category={article.data.category}
-            readingTime={estimateReadingTime(article.body ?? '')}
-            tags={article.data.tags}
-            difficulty={article.data.difficulty}
-          />
-        ))
-      }
-    </div>
-  </section>
-
-  <!-- CONTACT CTA -->
-  <section class="mt-8 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
-    <div class="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-      <div>
-        <p class="font-mono text-xs uppercase tracking-widest text-[#36D6E8]">// 05 // CONNECT</p>
-        <h2 class="mt-1.5 text-2xl font-bold text-[#E5E7EB]">
-          Open to Security Research &amp; Tooling Collaboration
-        </h2>
-        <p class="mt-2 max-w-2xl text-sm text-[#8B949E]">
-          Connect via GitHub, LinkedIn, or Medium to discuss offensive security engineering, Windows internals labs, or authorized research opportunities.
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <a
-          href="/contact/"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#39FF88] bg-[#39FF88]/10 px-4 py-2.5 font-mono text-xs font-semibold text-[#39FF88] transition-colors hover:bg-[#39FF88] hover:text-[#080B10]"
-        >
-          Contact Channels -&gt;
-        </a>
-        <a
-          href="/labs/"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#263241] bg-[#111923] px-4 py-2.5 font-mono text-xs text-[#E5E7EB] transition-colors hover:border-[#36D6E8]"
-        >
-          View Lab Environments
-        </a>
-      </div>
     </div>
   </section>
 </BaseLayout>

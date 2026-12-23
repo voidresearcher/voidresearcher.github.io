@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/PageHeader.astro';
 import ProjectCard from '../../components/ProjectCard.astro';
 import { PROJECT_CATEGORIES } from '../../data/site';
 
@@ -9,37 +10,34 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
 
 <BaseLayout
   title="Projects"
-  description="Audited security tools, offensive pipelines, Windows kernel lab simulations, and research concepts by Nimesh Nakum."
+  description="Offensive security tools, vulnerability discovery pipelines, Windows kernel lab simulations, and telemetry research by Nimesh Nakum."
 >
-  <header class="mb-10 border-b border-[#263241] pb-6">
-    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// REPOSITORY &amp; TOOL AUDIT</p>
-    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">Projects</h1>
-    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[#8B949E] sm:text-base">
-      Every project listed here was verified directly against public repository code and commit history.
-      Statuses distinguish between active original tooling, collaborative builds, completed utilities, and
-      unpublished research concepts.
-    </p>
-  </header>
+  <PageHeader
+    kicker="Tooling"
+    title="Projects &amp; Security Tooling"
+    description="Audited against public repository source code and commit history, separating active offensive tooling, kernel labs, and restricted research concepts."
+    meta={`${projects.length} tracked projects`}
+  />
 
-  <!-- Filter Controls -->
-  <div class="mb-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter projects by category">
+  <div class="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filter projects by category">
     <button
       type="button"
       data-filter="all"
       aria-pressed="true"
-      class="filter-btn rounded-md border border-[#39FF88] bg-[#39FF88]/15 px-3 py-1.5 font-mono text-xs text-[#39FF88] transition-colors"
+      class="filter-btn rounded-xs border border-[var(--accent)] bg-[var(--accent-bg)] px-3 py-1.5 text-sm font-medium text-[var(--accent)] transition-colors"
     >
       All ({projects.length})
     </button>
     {
       PROJECT_CATEGORIES.map((category) => {
         const count = projects.filter((p) => p.data.categories.includes(category)).length;
+        if (count === 0) return null;
         return (
           <button
             type="button"
             data-filter={category}
             aria-pressed="false"
-            class="filter-btn rounded-md border border-[#263241] bg-[#0D121A] px-3 py-1.5 font-mono text-xs text-[#8B949E] transition-colors hover:border-[#36D6E8] hover:text-[#E5E7EB]"
+            class="filter-btn rounded-xs border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             {category} ({count})
           </button>
@@ -48,7 +46,7 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
     }
   </div>
 
-  <div id="projects-grid" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+  <div id="projects-list" class="border-t border-[var(--border)]">
     {
       projects.map((project) => (
         <ProjectCard
@@ -64,48 +62,6 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
       ))
     }
   </div>
-
-  <!-- Additional Audited Repositories Transparency Note -->
-  <section class="mt-14 rounded-xl border border-[#263241] bg-[#0D121A] p-6">
-    <p class="font-mono text-xs uppercase tracking-widest text-[#36D6E8]">// OTHER PUBLIC REPOSITORIES</p>
-    <h2 class="mt-1.5 text-lg font-bold text-[#E5E7EB]">Forked References &amp; Academic Repositories</h2>
-    <p class="mt-2 text-sm text-[#8B949E]">
-      In addition to the security projects above, my GitHub profile hosts forked study references and academic coursework
-      kept clearly separated from original security tooling:
-    </p>
-    <div class="mt-4 grid gap-4 md:grid-cols-3">
-      <a
-        href="https://github.com/Nimesh-Nakum/AD-Attack-Defense"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded-lg border border-[#263241] bg-[#111923] p-4 transition-colors hover:border-[#36D6E8]"
-      >
-        <p class="font-mono text-[11px] text-purple-300">FORKED REFERENCE</p>
-        <h3 class="mt-1 font-mono text-sm font-semibold text-[#E5E7EB]">AD-Attack-Defense ↗</h3>
-        <p class="mt-1 text-xs text-[#8B949E]">Curated Active Directory attack &amp; defense TTP resource collection used for AD lab study.</p>
-      </a>
-      <a
-        href="https://github.com/Nimesh-Nakum/Certified-Kubernatees-Administrator"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded-lg border border-[#263241] bg-[#111923] p-4 transition-colors hover:border-[#36D6E8]"
-      >
-        <p class="font-mono text-[11px] text-purple-300">FORKED REFERENCE</p>
-        <h3 class="mt-1 font-mono text-sm font-semibold text-[#E5E7EB]">Certified-Kubernatees-Administrator ↗</h3>
-        <p class="mt-1 text-xs text-[#8B949E]">59-day Docker &amp; Kubernetes CKA manifest and cluster security study repository.</p>
-      </a>
-      <a
-        href="https://github.com/Nimesh-Nakum/law-for-all"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded-lg border border-[#263241] bg-[#111923] p-4 transition-colors hover:border-[#36D6E8]"
-      >
-        <p class="font-mono text-[11px] text-[#36D6E8]">ACADEMIC PROJECT</p>
-        <h3 class="mt-1 font-mono text-sm font-semibold text-[#E5E7EB]">law-for-all ↗</h3>
-        <p class="mt-1 text-xs text-[#8B949E]">B.E. Semester 5 full-stack web application (React, Node.js, Express, MongoDB, Socket.io).</p>
-      </a>
-    </div>
-  </section>
 </BaseLayout>
 
 <script>
@@ -119,12 +75,13 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
       buttons.forEach((b) => {
         const isCurrent = b === btn;
         b.setAttribute('aria-pressed', String(isCurrent));
-        b.classList.toggle('border-[#39FF88]', isCurrent);
-        b.classList.toggle('bg-[#39FF88]/15', isCurrent);
-        b.classList.toggle('text-[#39FF88]', isCurrent);
-        b.classList.toggle('border-[#263241]', !isCurrent);
-        b.classList.toggle('bg-[#0D121A]', !isCurrent);
-        b.classList.toggle('text-[#8B949E]', !isCurrent);
+        b.classList.toggle('border-[var(--accent)]', isCurrent);
+        b.classList.toggle('bg-[var(--accent-bg)]', isCurrent);
+        b.classList.toggle('font-medium', isCurrent);
+        b.classList.toggle('text-[var(--accent)]', isCurrent);
+        b.classList.toggle('border-[var(--border)]', !isCurrent);
+        b.classList.toggle('bg-[var(--surface)]', !isCurrent);
+        b.classList.toggle('text-[var(--text-secondary)]', !isCurrent);
       });
 
       cards.forEach((card) => {

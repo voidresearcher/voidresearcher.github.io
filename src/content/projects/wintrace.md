@@ -28,7 +28,7 @@ verificationNote: "Transparency check: No public WinTrace repository exists on g
 ## Current Status & Transparency
 
 > **Status: Research Concept / No Public Repository.**  
-> During the GitHub audit, no public codebase for **WinTrace** was present under `github.com/Nimesh-Nakum`. To keep this portfolio strictly factual, WinTrace is presented here solely as an **unpublished research track** rather than a shipped software tool.
+> During the GitHub audit, no public codebase for **WinTrace** was present under `github.com/Nimesh-Nakum`. To keep this research log strictly factual, WinTrace is presented here solely as an **unpublished research track** rather than a shipped software tool.
 
 ---
 

@@ -18,7 +18,7 @@ So I did some research, used AI to understand the concept behind it — some
 
 Now let’s hop in!
 
-### Meterpreter Never Touched Your Disk — Here’s Exactly How That’s Possible
+## Meterpreter Never Touched Your Disk — Here’s Exactly How That’s Possible
 
 You run exploit. Few seconds pass. Shell drops.
 
@@ -44,7 +44,7 @@ That’s what this blog answers. And the answer — Reflective DLL Injection
 
 Let’s get into it.
 
-### Chapter 1: What LoadLibrary Actually Does (It’s Not What You Think)
+## Chapter 1: What LoadLibrary Actually Does (It’s Not What You Think)
 
 Before we understand how Meterpreter bypasses the loader, we need to understand the loader itself. Because most people have a mental model that looks like this:
 
@@ -179,7 +179,7 @@ And then — this is the part that matters for detection — the loader 
 
 Meterpreter never goes through any of this. It does all five steps itself. In memory. Without asking the OS for help.
 
-### Chapter 2: The PE File — The Map Everything Reads
+## Chapter 2: The PE File — The Map Everything Reads
 
 To understand how the reflective loader works, you need to understand what it’s reading. Every .exe and .dll on Windows is a PE file — Portable Executable format. It's a structured container with a very specific layout.
 
@@ -266,7 +266,7 @@ The loader uses these to know: _“take the bytes starting at file offset 0x400,
 
 There’s often a size mismatch between SizeOfRawData and VirtualSize. The extra space in memory gets zero-padded. The loader handles this automatically.
 
-### Chapter 3: Base Relocations — The Most Underexplained Thing in Windows
+## Chapter 3: Base Relocations — The Most Underexplained Thing in Windows
 
 Let’s go deep on this because almost every blog handwaves it with “ASLR randomizes addresses so the loader patches them.” That’s not enough.
 
@@ -319,7 +319,7 @@ while reloc_block is valid:
     reloc_block = next block   # advance by SizeOfBlock bytes
 ```
 
-### Chapter 4: The IAT — The DLL’s Phone Book
+## Chapter 4: The IAT — The DLL’s Phone Book
 
 Here’s a visual of what the IAT looks like before and after resolution:
 
@@ -400,7 +400,7 @@ while (desc->Name != 0) {
 
 After this runs, every IAT slot has a real address. Every function call in the DLL now works correctly.
 
-### Chapter 5: The Reflective Loader — Building a DLL From Nothing
+## Chapter 5: The Reflective Loader — Building a DLL From Nothing
 
 Alright. Here’s where it gets genuinely impressive.
 
@@ -616,7 +616,7 @@ You have a session.
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### Chapter 6: How migrate Works — Moving Into a Better Neighbourhood
+## Chapter 6: How migrate Works — Moving Into a Better Neighbourhood
 
 You’ve got your Meterpreter session running inside meter.exe. That's your process — the one the target launched when they ran your payload. Problem is, meter.exe is suspicious. The user might close it. It might get flagged. You want to move into something more permanent and trustworthy.
 
@@ -663,7 +663,7 @@ After migration, Meterpreter lives inside explorer.exe. Explorer is long-lived. 
 
 This is why migrate to explorer.exe or svchost.exe is standard post-exploitation hygiene.
 
-### Chapter 7: Detection — You’re Stealthy, Not Invisible
+## Chapter 7: Detection — You’re Stealthy, Not Invisible
 
 Here’s the hard truth: reflective injection is hard to detect with traditional tools. It’s not hard to detect with the right tools.
 
@@ -731,7 +731,7 @@ creating a thread in it = textbook injection signature.
 
 A single SIEM rule correlating Events 10 and 8 within a 5-second window catches migrate almost every time.
 
-### Lab — See It Yourself
+## Lab — See It Yourself
 
 What you need: Kali with Metasploit, Windows lab VM, Process Hacker, WinDbg, CFF Explorer
 
@@ -804,7 +804,7 @@ delta = actual_load_address - ImageBase
 
 This delta is what the OS loader computed and added to every relocation entry when loading this DLL. The reflective loader computes this exact same number for Meterpreter’s DLL at runtime.
 
-### The Bigger Picture
+## The Bigger Picture
 
 Let’s zoom out.
 

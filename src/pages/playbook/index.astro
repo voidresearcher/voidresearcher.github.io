@@ -1,0 +1,91 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { estimateReadingTime, withBase } from '../../data/site';
+
+const chapters = (await getCollection('playbook')).sort((a, b) => a.data.chapter - b.data.chapter);
+const totalMinutes = chapters.reduce(
+  (sum, ch) => sum + Math.max(1, parseInt(estimateReadingTime(ch.body ?? ''), 10) || 5),
+  0
+);
+
+const phases = Array.from(new Set(chapters.map((c) => c.data.phase)));
+const grouped = phases.map((phase) => ({
+  phase,
+  items: chapters.filter((c) => c.data.phase === phase),
+}));
+---
+
+<BaseLayout
+  title="Offensive Security Playbook"
+  description="A complete, zero-duplication 12-chapter offensive security curriculum covering Reconnaissance, Service Attacks, Web Exploitation, Privilege Escalation, Credentials, Pivoting, Active Directory, EDR Evasion, and Red Team Tradecraft."
+>
+  <PageHeader
+    kicker="Playbook"
+    title="Offensive Security Playbook"
+    description="A complete, sequential knowledge base covering every phase of an engagement—from passive reconnaissance and service enumeration to Active Directory dominance, EDR evasion, and red-team operations."
+    meta={`${chapters.length} chapters · ~${totalMinutes} min total`}
+  >
+    <div class="mt-6 flex flex-wrap items-center gap-5">
+      <a
+        href={withBase(`/playbook/${chapters[0].id}/`)}
+        class="inline-flex items-center gap-2 rounded-xs bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+      >
+        <span>Start Chapter 01</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <a
+        href={withBase('/blog/')}
+        class="text-sm text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--accent)]"
+      >
+        Browse deep-dive articles
+      </a>
+    </div>
+  </PageHeader>
+
+  <!-- Sequential Kill-Chain Playlist -->
+  <div class="space-y-12">
+    {
+      grouped.map((group) => (
+        <section>
+          <div class="mb-4 flex items-baseline justify-between border-b border-[var(--border-strong)] pb-3">
+            <h2 class="text-xl font-semibold text-[var(--text-primary)] sm:text-[1.35rem]">
+              {group.phase}
+            </h2>
+            <span class="font-log text-xs text-[var(--text-muted)]">
+              {group.items.length} {group.items.length === 1 ? 'chapter' : 'chapters'}
+            </span>
+          </div>
+
+          <div class="divide-y divide-[var(--border)]">
+            {group.items.map((ch) => (
+              <a
+                href={withBase(`/playbook/${ch.id}/`)}
+                class="group grid grid-cols-12 items-baseline gap-y-2 py-5 transition-colors hover:bg-[var(--surface)] sm:gap-x-6 sm:px-3"
+              >
+                <span class="font-log col-span-2 text-sm font-medium text-[var(--accent)] md:col-span-1">
+                  {String(ch.data.chapter).padStart(2, '0')}
+                </span>
+
+                <div class="col-span-10 min-w-0 md:col-span-8">
+                  <h3 class="text-lg font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                    {ch.data.title}
+                  </h3>
+                  <p class="mt-1.5 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+                    {ch.data.description}
+                  </p>
+                </div>
+
+                <div class="col-span-12 flex items-center justify-between text-xs text-[var(--text-muted)] md:col-span-3 md:flex-col md:items-end md:gap-1">
+                  <span class="capitalize">{ch.data.difficulty}</span>
+                  <span>{estimateReadingTime(ch.body ?? '')}</span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+</BaseLayout>

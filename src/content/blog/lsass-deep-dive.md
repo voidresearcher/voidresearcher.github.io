@@ -30,7 +30,6 @@ LSASS starts very early in the Windows boot sequence as part of the Session 0 in
 
 it’s birth follows:
 
-Press enter or click to view image in full size
 
 Windows Process Tree
 
@@ -71,16 +70,15 @@ These components work together to handle different types of login:
 
 As an attacker, you don’t care about all of them. You care about three:
 
-Press enter or click to view image in full size
 
 The wdigest story matters.
 
 wdigest was designed for HTTP Digest authentication — a protocol that mathematically requires the plaintext password to function. So Windows stored it. In memory. In lsass. Microsoft disabled wdigest by default in Windows 8.1+ but the registry key still exists:
 
-text
-
-HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest  
+```text
+HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest
 UseLogonCredential = 1  ← re-enables cleartext storage
+```
 
 Attackers with admin access can flip this key, wait for a user to re-authenticate, and then pull cleartext from lsass memory.
 
@@ -95,7 +93,6 @@ Password Dumping ? . Let’s Run Mimikatz .
 Mimikatz does not “hack” anything — it reads lsass memory.  
 The key insight: Credential structures are not encrypted on the heap by default (before Credential Guard). They sit in plaintext inside lsass memory — Mimikatz just knows where to look.
 
-Press enter or click to view image in full size
 
 Mimikatz Internals with Complete Attack plan.
 
@@ -107,24 +104,27 @@ Mimikatz Internals with Complete Attack plan.
 
 Two defenses break the standard Mimikatz flow. They operate at completely different layers.
 
-Press enter or click to view image in full size
 
 ### 1. Protected Process Light (PPL)
 
 PPL is not a firewall rule. It is a protection level field inside `_EPROCESS` — the kernel's process object. When lsass runs as PPL, the kernel refuses to grant `PROCESS_VM_READ` access to any process that isn't also PPL-signed by Microsoft.
 
-OpenProcess(lsass) with SeDebugPrivilege  
-        ↓  
-Kernel checks \_EPROCESS.Protection field  
-        ↓  
-lsass = PsProtectedSignerLsa-Light  
-        ↓  
+```text
+OpenProcess(lsass) with SeDebugPrivilege
+        ↓
+Kernel checks _EPROCESS.Protection field
+        ↓
+lsass = PsProtectedSignerLsa-Light
+        ↓
 Access Denied — even from SYSTEM
+```
 
 How to check:
 
-Process Hacker → lsass.exe → right-click → Properties  
+```text
+Process Hacker → lsass.exe → right-click → Properties
 Look for: Protection: PsProtectedSignerLsa-Light
+```
 
 Bypass: `mimidrv.sys` — Mimikatz's own kernel driver. It directly zeroes the `Protection` field in `_EPROCESS` at the kernel level. Once stripped, lsass is no longer protected and the standard dump flow works again.
 
@@ -136,16 +136,18 @@ Credential Guard doesn’t just protect lsass — it moves the credentials out o
 
 Introduced in Windows 10 with VBS (Virtualization-Based Security), it adds a new process: `lsaiso.exe` (Isolated LSA). This process runs in VTL1 — a separate trust zone enforced by the hypervisor, completely invisible to ring 0.
 
-VTL0 (normal world)          VTL1 (secure world)  
-┌─────────────────┐          ┌─────────────────┐  
-│  lsass.exe      │  ←ALPC→  │  lsaiso.exe     │  
-│  (your target)  │          │  (holds secrets) │  
-│                 │          │                  │  
-│  Gets encrypted │          │  Holds plaintext │  
-│  blobs only     │          │  Kerberos keys   │  
-│                 │          │  NTLM hashes     │  
-└─────────────────┘          └─────────────────┘  
+```text
+VTL0 (normal world)          VTL1 (secure world)
+┌─────────────────┐          ┌─────────────────┐
+│  lsass.exe      │  ←ALPC→  │  lsaiso.exe     │
+│  (your target)  │          │  (holds secrets)│
+│                 │          │                 │
+│  Gets encrypted │          │  Holds plaintext│
+│  blobs only     │          │  Kerberos keys  │
+│                 │          │  NTLM hashes    │
+└─────────────────┘          └─────────────────┘
     Ring 0 can reach              Ring 0 cannot reach
+```
 
 Even with a kernel driver and ring-0 access, you cannot read VTL1 memory. The hypervisor enforces the boundary.
 
@@ -160,7 +162,6 @@ The four scenarios where Credential Guard can still be bypassed:
 
 ## Attack Surface Map — What You Can Still Get
 
-Press enter or click to view image in full size
 
 ## Other Places Credentials Live
 
@@ -182,22 +183,26 @@ Process Hacker → find lsass.exe → right-click → Properties → General tab
 
 Look for the Protection field. Two possible states:
 
-Protection: None                    ← PPL disabled, standard dump works  
+```text
+Protection: None                        ← PPL disabled, standard dump works
 Protection: PsProtectedSignerLsa-Light  ← PPL enabled, need driver
+```
 
 Also check the Modules tab — confirm these are loaded:
 
-msv1\_0.dll    ← NTLM credential store  
-kerberos.dll  ← Kerberos ticket store  
+```text
+msv1_0.dll    ← NTLM credential store
+kerberos.dll  ← Kerberos ticket store
 wdigest.dll   ← cleartext store (if enabled)
+```
 
 What this proves: You can identify exactly what defenses are active before attempting a dump.
 
 Lab 2 — Check if Credential Guard is running
 
-powershell
-
-Get-ComputerInfo | select \*guard\*
+```powershell
+Get-ComputerInfo | select *guard*
+```
 
 Or via GUI:
 
@@ -219,7 +224,7 @@ Read the output carefully. Each credential block tells you which DLL sourced it:
 
 ```text
 Authentication Id : 0 ; 123456  
-Package          : NTLM         msv1\_0.dll  
+Package          : NTLM         msv1_0.dll  
 Username         : Administrator  
 NTLM             : aad3b435b51404eeaad3b435b51404ee
 

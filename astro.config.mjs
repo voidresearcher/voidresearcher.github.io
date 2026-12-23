@@ -5,8 +5,32 @@ import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import expressiveCode from 'astro-expressive-code';
 
+const BASE_PATH = '/nimesh-nakum';
+
+/** Prefix root-relative links and images inside Markdown/MDX with Astro's base path. */
+function remarkPrefixBase() {
+  /** @param {any} node */
+  const visit = (node) => {
+    if ((node.type === 'link' || node.type === 'image') && typeof node.url === 'string') {
+      if (
+        node.url.startsWith('/') &&
+        !node.url.startsWith('//') &&
+        !node.url.startsWith(`${BASE_PATH}/`) &&
+        node.url !== BASE_PATH
+      ) {
+        node.url = `${BASE_PATH}${node.url}`;
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) visit(child);
+    }
+  };
+  return (/** @type {any} */ tree) => visit(tree);
+}
+
 export default defineConfig({
   site: 'https://nimesh-nakum.github.io',
+  base: BASE_PATH,
   output: 'static',
   trailingSlash: 'always',
   vite: {
@@ -15,26 +39,34 @@ export default defineConfig({
   },
   integrations: [
     expressiveCode({
-      themes: ['github-dark'],
+      themes: ['github-dark', 'github-light'],
+      useDarkModeMediaQuery: false,
+      themeCssSelector: (theme) =>
+        theme.type === 'light' ? '[data-theme="light"]' : ':root',
       styleOverrides: {
-        borderColor: '#263241',
-        borderRadius: '0.5rem',
+        borderColor: 'var(--border)',
+        borderRadius: '2px',
         codeFontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
         codeFontSize: '0.875rem',
         codeLineHeight: '1.65',
         codePaddingBlock: '1rem',
         codePaddingInline: '1.25rem',
-        codeBackground: '#0D121A',
+        codeBackground: 'var(--code-bg)',
         frames: {
           frameBoxShadowCssValue: 'none',
-          editorActiveTabBackground: '#111923',
-          editorActiveTabForeground: '#39FF88',
-          editorBackground: '#0D121A',
-          editorTabBarBackground: '#080B10',
-          editorTabBarBorderBottomColor: '#263241',
-          terminalBackground: '#080B10',
-          terminalTitlebarBackground: '#0D121A',
-          terminalTitlebarBorderBottomColor: '#263241',
+          editorActiveTabBackground: 'var(--code-bg)',
+          editorActiveTabForeground: 'var(--text-primary)',
+          editorBackground: 'var(--code-bg)',
+          editorTabBarBackground: 'var(--surface-raised)',
+          editorTabBarBorderBottomColor: 'var(--border)',
+          terminalBackground: 'var(--code-bg)',
+          terminalTitlebarBackground: 'var(--surface-raised)',
+          terminalTitlebarBorderBottomColor: 'var(--border)',
+          inlineButtonBackground: 'var(--surface-raised)',
+          inlineButtonForeground: 'var(--text-secondary)',
+          inlineButtonBorder: 'var(--border)',
+          tooltipSuccessBackground: 'var(--surface-raised)',
+          tooltipSuccessForeground: 'var(--text-primary)',
         },
       },
     }),
@@ -42,8 +74,12 @@ export default defineConfig({
     sitemap(),
   ],
   markdown: {
+    remarkPlugins: [remarkPrefixBase],
     shikiConfig: {
-      theme: 'github-dark',
+      themes: {
+        dark: 'github-dark',
+        light: 'github-light',
+      },
     },
   },
 });

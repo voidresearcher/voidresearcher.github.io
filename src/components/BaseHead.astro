@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { SITE } from '../data/site';
+import { SITE, withBase } from '../data/site';
 
 interface Props {
   title: string;
@@ -30,7 +30,65 @@ const {
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
 const fullTitle = title === SITE.title ? title : `${title} | ${SITE.name}`;
-const ogImage = image ? new URL(image, Astro.site ?? SITE.url).toString() : undefined;
+const ogImage = image ? new URL(withBase(image), Astro.site ?? SITE.url).toString() : undefined;
+
+const fontPreloads = [
+  withBase('/fonts/ibm-plex-sans-latin-400-normal.woff2'),
+  withBase('/fonts/ibm-plex-sans-latin-600-normal.woff2'),
+  withBase('/fonts/jetbrains-mono-latin-400-normal.woff2'),
+];
+
+const fontFaceCss = `
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('${withBase('/fonts/ibm-plex-sans-latin-400-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('${withBase('/fonts/ibm-plex-sans-latin-500-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('${withBase('/fonts/ibm-plex-sans-latin-600-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('${withBase('/fonts/ibm-plex-sans-latin-700-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('${withBase('/fonts/jetbrains-mono-latin-400-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('${withBase('/fonts/jetbrains-mono-latin-500-normal.woff2')}') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('${withBase('/fonts/jetbrains-mono-latin-600-normal.woff2')}') format('woff2');
+}
+`;
 
 const jsonLd =
   schemaType === 'TechArticle'
@@ -70,10 +128,6 @@ const jsonLd =
           name: SITE.name,
           url: SITE.url,
           description: SITE.description,
-          alumniOf: {
-            '@type': 'CollegeOrUniversity',
-            name: SITE.academic.institution,
-          },
           knowsAbout: [
             'Red Teaming',
             'Offensive Security',
@@ -89,7 +143,10 @@ const jsonLd =
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
-<meta name="theme-color" content="#080B10" />
+<meta name="theme-color" content="#101112" />
+
+{fontPreloads.map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin="anonymous" />)}
+<style is:inline set:html={fontFaceCss} />
 
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
@@ -100,10 +157,10 @@ const jsonLd =
 <link
   rel="icon"
   type="image/svg+xml"
-  href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23080B10' stroke='%2339FF88' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-size='14' font-weight='bold' fill='%2339FF88'%3E%3E_%3C/text%3E%3C/svg%3E"
+  href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101112' stroke='%23292e2e' stroke-width='2'/%3E%3Cpath d='M8 10l5.5 6L8 22M15.5 22H24' stroke='%23a8b8a5' stroke-width='2.25' stroke-linecap='square' fill='none'/%3E%3C/svg%3E"
 />
-<link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
-<link rel="sitemap" href="/sitemap-index.xml" />
+<link rel="alternate" type="application/rss+xml" title={SITE.title} href={withBase('/rss.xml')} />
+<link rel="sitemap" href={withBase('/sitemap-index.xml')} />
 
 <!-- Open Graph -->
 <meta property="og:type" content={type} />

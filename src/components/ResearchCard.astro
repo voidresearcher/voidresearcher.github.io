@@ -1,5 +1,6 @@
 ---
 import StatusBadge from './StatusBadge.astro';
+import { withBase } from '../data/site';
 
 interface Props {
   slug: string;
@@ -17,37 +18,46 @@ const { slug, title, description, category, status, tags, relatedRepo } = Astro.
 <article
   data-research-card
   data-category={category}
-  class="group flex h-full flex-col justify-between rounded-xl border border-[#263241] bg-[#111923] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#39FF88]/50"
+  class="group grid grid-cols-12 items-start gap-y-3 border-b border-[var(--border)] py-6 transition-colors hover:bg-[var(--surface)] sm:gap-x-8 sm:px-3"
 >
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="font-mono text-[11px] text-[#36D6E8]">{category}</span>
+  <div class="col-span-12 lg:col-span-4">
+    <div class="flex flex-wrap items-center gap-3 text-xs">
       <StatusBadge status={status} />
+      <span class="text-[var(--text-muted)]">{category}</span>
     </div>
-
-    <h3 class="mt-3 text-lg font-bold tracking-tight text-[#E5E7EB] transition-colors group-hover:text-[#39FF88]">
-      <a href={`/research/${slug}/`}>{title}</a>
+    <h3 class="mt-2 text-lg font-semibold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+      <a href={withBase(`/research/${slug}/`)}>{title}</a>
     </h3>
-
-    <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">{description}</p>
   </div>
 
-  <div class="mt-5 flex items-center justify-between border-t border-[#263241] pt-3.5 font-mono text-xs">
-    <a href={`/research/${slug}/`} class="text-[#39FF88] hover:text-[#36D6E8]">
-      Read Note -&gt;
+  <div class="col-span-12 lg:col-span-6">
+    <p class="text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+    {
+      tags.length > 0 && (
+        <p class="font-log mt-2 text-xs text-[var(--text-muted)]">
+          {tags.slice(0, 4).join(' · ')}
+        </p>
+      )
+    }
+  </div>
+
+  <div class="col-span-12 flex items-center gap-5 text-sm lg:col-span-2 lg:justify-end">
+    <a
+      href={withBase(`/research/${slug}/`)}
+      class="font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+    >
+      Read brief
     </a>
     {
-      relatedRepo ? (
+      relatedRepo && (
         <a
           href={relatedRepo}
           target="_blank"
           rel="noopener noreferrer"
-          class="text-[#8B949E] hover:text-[#E5E7EB]"
+          class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
         >
-          Source Repo ↗
+          Repo
         </a>
-      ) : (
-        <span class="text-[#8B949E]">{tags.slice(0, 2).map((t) => `#${t}`).join(' ')}</span>
       )
     }
   </div>

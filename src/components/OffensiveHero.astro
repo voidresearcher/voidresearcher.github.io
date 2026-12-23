@@ -1,0 +1,101 @@
+---
+import { SITE, withBase } from '../data/site';
+
+interface Props {
+  mode: 'home' | 'about';
+  articleCount?: number;
+  projectCount?: number;
+}
+
+const { mode } = Astro.props;
+---
+
+<section class="border-b border-[var(--border)] pb-10 pt-2 sm:pb-12">
+  <div class="max-w-3xl">
+    <p class="font-log text-xs font-medium tracking-wide text-[var(--accent)]">
+      {mode === 'home' ? SITE.role : `${SITE.name} · ${SITE.specialization}`}
+    </p>
+
+    {
+      mode === 'home' ? (
+        <h1
+          class="mt-3 font-semibold tracking-tight text-[var(--text-primary)]"
+          style="font-size: var(--text-display); line-height: 1.1;"
+        >
+          {SITE.headline} {SITE.headlineAccent}
+        </h1>
+      ) : (
+        <h1
+          class="mt-3 font-semibold tracking-tight text-[var(--text-primary)]"
+          style="font-size: var(--text-display); line-height: 1.1;"
+        >
+          {SITE.name}
+        </h1>
+      )
+    }
+
+    <p class="mt-4 max-w-[65ch] text-[1.0625rem] leading-[1.68] text-[var(--text-secondary)]">
+      {
+        mode === 'home'
+          ? 'Technical write-ups, Windows internals research, Active Directory authentication mechanics, and offensive security tooling by Nimesh Nakum.'
+          : 'Offensive security researcher and tool developer dissecting Windows internals, kernel-mode telemetry boundaries, Active Directory authentication, and automated vulnerability validation from first principles.'
+      }
+    </p>
+
+    <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      {
+        mode === 'home' ? (
+          <>
+            <a
+              href={withBase('/blog/')}
+              class="font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+            >
+              Read articles
+            </a>
+            <a
+              href={withBase('/playbook/')}
+              class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Playbook
+            </a>
+            <a
+              href={SITE.links.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              GitHub
+            </a>
+          </>
+        ) : (
+          <>
+            <a
+              href={SITE.links.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-medium text-[var(--accent)] underline decoration-[var(--accent-border)] underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+            >
+              GitHub
+            </a>
+            <a
+              href={SITE.links.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              LinkedIn
+            </a>
+            <a
+              href={SITE.links.medium}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Medium
+            </a>
+          </>
+        )
+      }
+    </div>
+  </div>
+</section>

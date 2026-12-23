@@ -5,62 +5,35 @@ interface Props {
 
 const { status } = Astro.props;
 
-const STYLES: Record<string, { label: string; classes: string; dot: string }> = {
-  active: {
-    label: 'ACTIVE',
-    classes: 'border-[#39FF88]/40 bg-[#39FF88]/10 text-[#39FF88]',
-    dot: 'bg-[#39FF88]',
-  },
-  completed: {
-    label: 'COMPLETED',
-    classes: 'border-[#36D6E8]/40 bg-[#36D6E8]/10 text-[#36D6E8]',
-    dot: 'bg-[#36D6E8]',
-  },
-  published: {
-    label: 'PUBLISHED',
-    classes: 'border-[#39FF88]/40 bg-[#39FF88]/10 text-[#39FF88]',
-    dot: 'bg-[#39FF88]',
-  },
-  'lab-verified': {
-    label: 'LAB VERIFIED',
-    classes: 'border-[#36D6E8]/40 bg-[#36D6E8]/10 text-[#36D6E8]',
-    dot: 'bg-[#36D6E8]',
-  },
-  'ongoing-study': {
-    label: 'ONGOING STUDY',
-    classes: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
-    dot: 'bg-amber-400',
-  },
-  'research-concept': {
-    label: 'RESEARCH CONCEPT',
-    classes: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
-    dot: 'bg-amber-400',
-  },
-  reference: {
-    label: 'STUDY REFERENCE',
-    classes: 'border-purple-400/40 bg-purple-400/10 text-purple-300',
-    dot: 'bg-purple-400',
-  },
-  conceptual: {
-    label: 'CONCEPTUAL TOPOLOGY',
-    classes: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
-    dot: 'bg-amber-400',
-  },
-  archived: {
-    label: 'ARCHIVED',
-    classes: 'border-[#8B949E]/40 bg-[#8B949E]/10 text-[#8B949E]',
-    dot: 'bg-[#8B949E]',
-  },
+const LABELS: Record<string, string> = {
+  active: 'Active',
+  completed: 'Completed',
+  published: 'Published',
+  'lab-verified': 'Lab verified',
+  'ongoing-study': 'In progress',
+  'in-progress': 'In progress',
+  'research-concept': 'Restricted',
+  classified: 'Restricted',
+  reference: 'Reference',
+  conceptual: 'Conceptual',
+  archived: 'Archived',
 };
 
-const current = STYLES[status] ?? {
-  label: status.toUpperCase(),
-  classes: 'border-[#263241] bg-[#0D121A] text-[#8B949E]',
-  dot: 'bg-[#8B949E]',
-};
+const label = LABELS[status] ?? status;
+const isAccent =
+  status === 'active' || status === 'published' || status === 'lab-verified' || status === 'completed';
+const isRestricted = status === 'research-concept' || status === 'classified' || status === 'conceptual';
 ---
 
-<span class:list={['inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-medium tracking-wider', current.classes]}>
-  <span class:list={['h-1.5 w-1.5 rounded-full', current.dot]} aria-hidden="true"></span>
-  {current.label}
+<span
+  class:list={[
+    'inline-flex items-center gap-1.5 text-xs font-medium',
+    isAccent
+      ? 'text-[var(--accent)]'
+      : isRestricted
+        ? 'border border-[var(--border-strong)] px-2 py-0.5 text-[var(--text-primary)]'
+        : 'text-[var(--text-muted)]',
+  ]}
+>
+  {label}
 </span>

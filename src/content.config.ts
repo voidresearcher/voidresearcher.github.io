@@ -72,8 +72,42 @@ const blog = defineCollection({
   }),
 });
 
+const playbook = defineCollection({
+  loader: glob({ base: './src/content/playbook', pattern: '**/*.{md,mdx}' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    pubDate: z.coerce.date().default(() => new Date('2026-12-19')),
+    chapter: z.number(),
+    phase: z.string(),
+    difficulty: z.enum(['foundational', 'intermediate', 'advanced']).default('intermediate'),
+    tags: z.array(z.string()).default([]),
+    relatedLinks: z
+      .array(z.object({ label: z.string(), href: z.string() }))
+      .default([]),
+    order: z.number(),
+  }),
+});
+
+const labs = defineCollection({
+  loader: glob({ base: './src/content/labs', pattern: '**/*.{md,mdx}' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    pubDate: z.coerce.date().default(() => new Date('2026-08-01')),
+    platform: z.string().default('Hack The Box'),
+    os: z.string().default('Linux'),
+    difficulty: z.string().default('Medium'),
+    category: z.string().default('Active Directory'),
+    tags: z.array(z.string()).default([]),
+    order: z.number().default(10),
+  }),
+});
+
 export const collections = {
   projects,
   research,
   blog,
+  playbook,
+  labs,
 };

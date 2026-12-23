@@ -1,0 +1,183 @@
+---
+import Icon from './Icon.astro';
+import { NAV_LINKS, SITE, withBase } from '../data/site';
+
+interface Props {
+  wide?: boolean;
+}
+
+const { wide = false } = Astro.props;
+const currentPath = Astro.url.pathname;
+
+function isActive(href: string): boolean {
+  const resolved = withBase(href);
+  const home = withBase('/');
+  if (href === '/') return currentPath === home || currentPath === home.replace(/\/$/, '');
+  return currentPath.startsWith(resolved);
+}
+---
+
+<header class="sticky top-0 z-40 h-[var(--header-height)] border-b border-[var(--border)] bg-[var(--page)]">
+  <div class:list={['mx-auto flex h-full items-center justify-between gap-4', wide ? 'max-w-none px-4 sm:px-6 xl:px-7' : 'max-w-[var(--container-max)] px-5 sm:px-8']}>
+    <!-- Publication Name -->
+    <a
+      href={withBase('/')}
+      class="shrink-0 text-[0.9375rem] font-semibold tracking-tight text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
+    >
+      {SITE.name}
+    </a>
+
+    <!-- Primary Text Navigation + Quiet Utilities -->
+    <div class="flex items-center gap-4 lg:gap-6">
+      <nav aria-label="Main navigation" class="hidden items-center gap-5 lg:flex">
+        {
+          NAV_LINKS.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <a
+                href={withBase(item.href)}
+                aria-current={active ? 'page' : undefined}
+                class:list={[
+                  'relative py-1 text-sm transition-colors',
+                  active
+                    ? 'font-medium text-[var(--text-primary)] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[var(--accent)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                ]}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+
+      <div class="flex items-center gap-1.5 border-l border-[var(--border)] pl-3 lg:pl-5">
+        <button
+          type="button"
+          data-open-search
+          aria-label="Search publication (Ctrl+K)"
+          class="inline-flex h-8 items-center gap-2 rounded-xs px-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"
+        >
+          <Icon name="search" class="h-4 w-4" />
+          <span class="hidden sm:inline">Search</span>
+          <kbd class="font-log hidden text-xs text-[var(--text-muted)] md:inline">Ctrl K</kbd>
+        </button>
+
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          aria-label="Toggle light or dark theme"
+          title="Toggle light or dark theme"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"
+        >
+          <svg
+            id="icon-sun"
+            class="hidden h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+          <svg
+            id="icon-moon"
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        </button>
+
+        <button
+          id="mobile-menu-btn"
+          type="button"
+          aria-controls="mobile-nav-drawer"
+          aria-expanded="false"
+          aria-label="Toggle navigation menu"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--surface)] lg:hidden"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile Navigation Drawer -->
+<div
+  id="mobile-nav-drawer"
+  class="hidden border-b border-[var(--border)] bg-[var(--surface)] px-5 py-4 lg:hidden"
+>
+  <nav aria-label="Mobile navigation" class="flex flex-col gap-1">
+    {
+      NAV_LINKS.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <a
+            href={withBase(item.href)}
+            aria-current={active ? 'page' : undefined}
+            class:list={[
+              'rounded-xs px-3 py-2 text-sm transition-colors',
+              active
+                ? 'bg-[var(--surface-raised)] font-medium text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+            ]}
+          >
+            {item.label}
+          </a>
+        );
+      })
+    }
+  </nav>
+</div>
+
+<script>
+  const menuBtn = document.getElementById('mobile-menu-btn');
+  const drawer = document.getElementById('mobile-nav-drawer');
+
+  menuBtn?.addEventListener('click', () => {
+    const isHidden = drawer?.classList.toggle('hidden');
+    menuBtn.setAttribute('aria-expanded', String(!isHidden));
+  });
+
+  const themeBtn = document.getElementById('theme-toggle-btn');
+  const sunIcon = document.getElementById('icon-sun');
+  const moonIcon = document.getElementById('icon-moon');
+
+  function syncThemeIcons(theme: string) {
+    const isLight = theme === 'light';
+    sunIcon?.classList.toggle('hidden', !isLight);
+    moonIcon?.classList.toggle('hidden', isLight);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f4f5f1' : '#101312');
+  }
+
+  function applyTheme(theme: string) {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    try {
+      localStorage.setItem('site-theme', theme);
+    } catch {}
+    syncThemeIcons(theme);
+  }
+
+  const initialTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  syncThemeIcons(initialTheme);
+
+  themeBtn?.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+  });
+</script>

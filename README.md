@@ -1,13 +1,15 @@
-# Nimesh Nakum — Red Teaming & Security Research Portfolio
+# Nimesh Nakum — Offensive Security Research & Projects
 
-Production static portfolio and technical knowledge base for **Nimesh Nakum** (`https://nimesh-nakum.github.io`), built with **Astro**, **Tailwind CSS v4**, **TypeScript**, and **Expressive Code**.
+Static security research blog and offensive tooling archive for **Nimesh Nakum** (`https://nimesh-nakum.github.io/nimesh-nakum/`), built with **Astro**, **Tailwind CSS v4**, **TypeScript**, and **Expressive Code**.
 
 ## Features
 
-- **Verified Project Showcases**: Deep technical pages for **SWATH**, **ReflexionX**, **Windows Kernel Internals Lab**, **Rename-Files**, and the **WinTrace** research concept—audited directly against source repositories.
-- **Security Research Hub**: Organized across 6 tracks (*Windows Internals*, *Endpoint Security and EDR*, *Active Directory Security*, *Red Teaming*, *Vulnerability Research*, *Security Engineering*).
-- **Technical Write-ups & Blog**: Markdown/MDX support with instant search, category & tag filtering, Table of Contents with active heading highlight, syntax-highlighted code blocks with copy buttons, reading time estimates, and Medium cross-links.
-- **Labs & Evidence-Backed Skills**: Isolated VM/Docker lab topologies separated clearly into verified repos, forked study references, and conceptual architectures.
+- **Technical Research Blog**: 13 long-form write-ups on Windows Internals, Reflective DLL Injection, BYOVD, Process Hollowing, LSASS, APC Injection, Kerberoasting/AS-REP Roasting, and Active Directory authentication with search, category filtering, reading progress, sticky Table of Contents, and copyable dual-theme code blocks.
+- **Offensive Security Playbook**: Complete 12-chapter sequential curriculum covering Reconnaissance, Service Attacks, Web Exploitation, Privilege Escalation, Credentials, Pivoting, Active Directory, EDR Evasion, and Red Team Ops.
+- **Labs & Walkthroughs**: 7 practical HTB/Active Directory lab walkthroughs paired with isolated VM/Docker lab topologies.
+- **Interactive Blueprint Diagram Plates**: Drafting dot-grid canvas with sage-tinted box/arrow glyphs, `Copy` button, and full-screen Lightbox viewer (`Expand` / `Esc`) for ASCII diagrams, topologies, and technical figures.
+- **Offensive Tooling & Research Briefs**: Architectural dossiers for **SWATH**, **ReflexionX**, **Windows Kernel Internals Lab**, and the **WinTrace** research track.
+- **Dual Theme & Quick-Jump Search (`Ctrl+K`)**: Warm mineral-charcoal dark default + warm mineral-paper light mode, instant keyboard navigation across all content.
 - **SEO & Static Ready**: Open Graph metadata, JSON-LD structured data, `/rss.xml`, `/robots.txt`, `/sitemap-index.xml`, custom `/404.html`, and `prefers-reduced-motion` accessibility.
 
 ## Project Structure
@@ -19,12 +21,12 @@ Production static portfolio and technical knowledge base for **Nimesh Nakum** (`
 │   ├── components/                # Reusable Astro UI components
 │   ├── content/
 │   │   ├── blog/                  # Technical write-ups (Markdown/MDX)
-│   │   ├── projects/              # Project architecture dossiers
+│   │   ├── projects/              # Tool & lab architecture dossiers
 │   │   └── research/              # Research domain briefs
-│   ├── data/                      # Site metadata, labs, and verified skills
+│   ├── data/                      # Site metadata and lab topologies
 │   ├── layouts/                   # Base & Article layouts
 │   ├── pages/                     # Route pages + RSS + robots.txt + 404
-│   ├── styles/global.css          # Tailwind v4 + cybersecurity research theme
+│   ├── styles/global.css          # Tailwind v4 + reading typography system
 │   └── content.config.ts          # Zod schemas for Astro content collections
 ├── astro.config.mjs
 ├── package.json
@@ -50,15 +52,8 @@ npm run build
 npm run preview
 ```
 
-## Publishing New Content
+## Deploying to GitHub Pages (`Nimesh-Nakum/nimesh-nakum`)
 
-Add a new `.md` or `.mdx` file to:
-- `src/content/blog/` for write-ups (automatically included in search, tags, RSS, and sitemap)
-- `src/content/projects/` for new tools or labs
-- `src/content/research/` for research notes
-
-## Deploying to GitHub Pages (`Nimesh-Nakum.github.io`)
-
-1. Push this repository to the `main` branch of `https://github.com/Nimesh-Nakum/Nimesh-Nakum.github.io`.
+1. Push this repository to the `main` branch of `https://github.com/Nimesh-Nakum/nimesh-nakum`.
 2. In the GitHub repository settings, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. The included workflow (`.github/workflows/deploy.yml`) automatically installs dependencies, runs `npm run check`, builds `./dist`, and deploys to `https://nimesh-nakum.github.io/`.
+3. The included workflow (`.github/workflows/deploy.yml`) automatically installs dependencies, runs `npm run check`, builds `./dist`, and deploys to `https://nimesh-nakum.github.io/nimesh-nakum/`.

@@ -5,9 +5,7 @@ export interface LabEnvironment {
     | 'Windows Security Research Lab'
     | 'Active Directory Lab'
     | 'Linux Security Lab'
-    | 'Containerization & Kubernetes Lab'
-    | 'Red Team Infrastructure'
-    | 'Cloud Infrastructure Lab';
+    | 'Red Team Infrastructure';
   classification: 'Verified Repository' | 'Forked Study Reference' | 'Conceptual Topology';
   authorizationNotice: string;
   status: 'active' | 'reference' | 'conceptual';
@@ -96,13 +94,13 @@ export const LAB_ENVIRONMENTS: LabEnvironment[] = [
   },
   {
     id: 'ad-attack-defense-study',
-    title: 'Active Directory Attack & Defense Study Environment',
+    title: 'Active Directory Attack & Defense Lab',
     category: 'Active Directory Lab',
     classification: 'Forked Study Reference',
     authorizationNotice: 'Authorized home-lab Active Directory study paired with curated public TTP reference material.',
     status: 'reference',
     summary:
-      'Active Directory authentication and attack-path study combining the forked AD-Attack-Defense TTP catalog with original deep-dive documentation on Kerberos and NTLM domain authentication.',
+      'Active Directory authentication and attack-path study combining the AD-Attack-Defense TTP reference catalog with original deep-dive documentation on Kerberos and NTLM domain authentication.',
     purpose:
       'Map how domain discovery (DNS SRV, LDAP), Kerberos ticket issuance (AS-REQ/TGS-REQ), NTLM challenge-response, and AD CS/ACL misconfigurations operate end-to-end.',
     components: [
@@ -116,7 +114,7 @@ export const LAB_ENVIRONMENTS: LabEnvironment[] = [
       'Event patterns for SPN enumeration, delegation abuse, and replication rights (DCSync)',
     ],
     repoUrl: 'https://github.com/Nimesh-Nakum/AD-Attack-Defense',
-    repoLabel: 'Nimesh-Nakum/AD-Attack-Defense (Fork)',
+    repoLabel: 'Nimesh-Nakum/AD-Attack-Defense (Reference)',
     topologyDiagram: `┌─────────────────────────────────────────────────────────────────────┐
 │ Domain Study Architecture: corp.example.com (Conceptual/Lab Study)  │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -128,38 +126,6 @@ export const LAB_ENVIRONMENTS: LabEnvironment[] = [
 └─────────────────────────────────────────────────────────────────────┘`,
   },
   {
-    id: 'k8s-cka-lab',
-    title: 'Docker & Kubernetes CKA Study Lab',
-    category: 'Containerization & Kubernetes Lab',
-    classification: 'Forked Study Reference',
-    authorizationNotice: 'Local Kind/Minikube cluster exercises from a forked 59-day Kubernetes study curriculum.',
-    status: 'reference',
-    summary:
-      'Forked Certified Kubernetes Administrator (CKA) study repository containing 59 days of manifests, Dockerfiles, RBAC policies, NetworkPolicies, and Pod SecurityContext examples.',
-    purpose:
-      'Build practical familiarity with Kubernetes scheduling, multi-stage Docker builds, cluster networking, RBAC least privilege, and container isolation boundaries.',
-    components: [
-      'Kind multi-node cluster configurations (Day 08, Day 12, Day 47, Day 53)',
-      'RBAC Roles, ClusterRoles, and Bindings (Day 36–37)',
-      'Pod SecurityContext & Linux Capabilities manifests (Day 41)',
-      'Calico NetworkPolicy isolation demos for frontend/backend/database tiers (Day 47)',
-    ],
-    tools: ['Kubernetes', 'Docker', 'Minikube', 'Kind', 'Calico', 'Helm', 'Kustomize'],
-    observables: [
-      'Pod capability dropping and non-root securityContext enforcement',
-      'Namespace-level ingress/egress traffic filtering via NetworkPolicies',
-    ],
-    repoUrl: 'https://github.com/Nimesh-Nakum/Certified-Kubernatees-Administrator',
-    repoLabel: 'Nimesh-Nakum/Certified-Kubernatees-Administrator (Fork)',
-    topologyDiagram: `┌─────────────────────────────────────────────────────────────────────┐
-│ Local Kind / Minikube Study Cluster (59-Day CKA Lab Manifests)      │
-├─────────────────────────────────────────────────────────────────────┤
-│  Control Plane ──> RBAC (Role / ClusterRole) + Gateway/Ingress      │
-│  Worker Nodes  ──> Calico NetworkPolicies + Pod SecurityContext     │
-│  Workloads     ──> Multi-stage Dockerfiles · StatefulSets · Helm    │
-└─────────────────────────────────────────────────────────────────────┘`,
-  },
-  {
     id: 'red-team-infra-topology',
     title: 'Authorized Red Team Lab Infrastructure Topology',
     category: 'Red Team Infrastructure',
@@ -167,7 +133,7 @@ export const LAB_ENVIRONMENTS: LabEnvironment[] = [
     authorizationNotice: 'Conceptual isolated lab reference for authorized operator exercises — no public C2 repository published.',
     status: 'conceptual',
     summary:
-      'Conceptual segmentation model for isolating Kali operator workstations, Ubuntu redirector/infrastructure nodes, and Windows target VMs during authorized adversary simulation study.',
+      'Conceptual segmentation model for isolating Kali operator workstations, Ubuntu infrastructure nodes, and Windows target VMs during authorized adversary simulation study.',
     purpose:
       'Keep offensive testing traffic strictly confined to host-only/NAT lab VLANs while observing endpoint telemetry (Process Hacker, Sysmon, Event Logs) on target VMs.',
     components: [

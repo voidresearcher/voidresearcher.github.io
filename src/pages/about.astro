@@ -1,154 +1,125 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import OffensiveHero from '../components/OffensiveHero.astro';
 import SectionHeader from '../components/SectionHeader.astro';
 import { SITE, TECHNICAL_INTERESTS } from '../data/site';
 ---
 
 <BaseLayout
   title="About"
-  description={`Academic background, security research philosophy, and offensive tooling focus of ${SITE.name}.`}
+  description={`Offensive security research focus, tradecraft methodology, and tooling engineering of ${SITE.name}.`}
   schemaType="Person"
 >
-  <header class="mb-12 rounded-xl border border-[#263241] bg-[#0D121A] p-6 sm:p-8">
-    <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// PROFILE &amp; PHILOSOPHY</p>
-    <h1 class="mt-2 text-3xl font-bold tracking-tight text-[#E5E7EB] sm:text-4xl">
-      {SITE.name}
-    </h1>
-    <p class="mt-2 font-mono text-sm text-[#36D6E8]">
-      {SITE.specialization} · {SITE.academic.degree} ({SITE.academic.period})
-    </p>
-    <p class="mt-4 max-w-3xl text-base leading-relaxed text-[#8B949E]">
-      I am a Computer Engineering undergraduate at {SITE.academic.institution} ({SITE.academic.university})
-      focusing on Red Teaming, Offensive Security tooling, Windows Internals, and Active Directory security through
-      independent projects, isolated virtual lab simulations, and technical writing.
-    </p>
+  <OffensiveHero mode="about" />
 
-    <div class="mt-6 flex flex-wrap gap-3 font-mono text-xs">
-      <a
-        href={SITE.links.github}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded border border-[#263241] bg-[#111923] px-3.5 py-2 text-[#E5E7EB] transition-colors hover:border-[#39FF88] hover:text-[#39FF88]"
-      >
-        GitHub ↗
-      </a>
-      <a
-        href={SITE.links.linkedin}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded border border-[#263241] bg-[#111923] px-3.5 py-2 text-[#E5E7EB] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
-      >
-        LinkedIn ↗
-      </a>
-      <a
-        href={SITE.links.medium}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="rounded border border-[#263241] bg-[#111923] px-3.5 py-2 text-[#E5E7EB] transition-colors hover:border-[#36D6E8] hover:text-[#36D6E8]"
-      >
-        Medium ↗
-      </a>
-    </div>
-  </header>
-
-  <!-- Central Philosophy -->
-  <section class="mb-14">
+  <section class="pt-14">
     <SectionHeader
-      index="01 // PHILOSOPHY"
-      title="Security Research Philosophy"
-      subtitle="Moving past black-box tool execution toward system-level understanding."
+      index="01"
+      title="Methodology"
+      subtitle="First-principles system analysis before tool execution."
     />
 
-    <blockquote class="rounded-xl border border-[#39FF88]/40 bg-[#0D121A] p-6">
-      <p class="font-mono text-sm leading-relaxed text-[#E5E7EB] sm:text-base">
+    <blockquote class="border-l-2 border-l-[var(--accent)] bg-[var(--surface)] px-6 py-5">
+      <p class="text-lg leading-relaxed text-[var(--text-primary)]">
         &ldquo;{SITE.philosophy}&rdquo;
       </p>
     </blockquote>
 
-    <div class="mt-6 grid gap-5 md:grid-cols-3">
-      <div class="rounded-xl border border-[#263241] bg-[#111923] p-5">
-        <p class="font-mono text-xs text-[#39FF88]">01. First Principles</p>
-        <h3 class="mt-2 text-base font-semibold text-[#E5E7EB]">Internals Before Exploits</h3>
-        <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">
-          Whether studying Kerberos ticket exchanges, Win32-to-Native API call chains, or PE loader internals,
-          understanding legitimate OS design makes both offensive paths and defensive detections clear.
+    <div class="mt-10 grid grid-cols-12 gap-8">
+      <div class="col-span-12 md:col-span-4">
+        <p class="font-log text-xs text-[var(--accent)]">01 · Internals first</p>
+        <h3 class="mt-2 text-lg font-semibold text-[var(--text-primary)]">OS mechanics before exploits</h3>
+        <p class="mt-2.5 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+          From Kerberos ticket exchanges and Win32-to-Native API call chains to PE loader mechanics, understanding legitimate OS behavior exposes both offensive paths and detection invariants.
         </p>
       </div>
-      <div class="rounded-xl border border-[#263241] bg-[#111923] p-5">
-        <p class="font-mono text-xs text-[#36D6E8]">02. Observable Labs</p>
-        <h3 class="mt-2 text-base font-semibold text-[#E5E7EB]">Verify in Isolated VMs</h3>
-        <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">
-          Concepts are tested safely inside snapshotted Windows and Linux VMs using WinDbg, Process Hacker,
-          DebugView++, Sysmon, and Playwright rather than relying on abstract theory alone.
+      <div class="col-span-12 md:col-span-4">
+        <p class="font-log text-xs text-[var(--accent)]">02 · Telemetry</p>
+        <h3 class="mt-2 text-lg font-semibold text-[var(--text-primary)]">Observable lab validation</h3>
+        <p class="mt-2.5 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+          Techniques are verified inside isolated Windows and Linux VMs using WinDbg, Process Hacker, DebugView++, Sysmon, and Playwright rather than abstract claims.
         </p>
       </div>
-      <div class="rounded-xl border border-[#263241] bg-[#111923] p-5">
-        <p class="font-mono text-xs text-[#39FF88]">03. Signal Over Noise</p>
-        <h3 class="mt-2 text-base font-semibold text-[#E5E7EB]">Disciplined Engineering</h3>
-        <p class="mt-2 text-sm leading-relaxed text-[#8B949E]">
-          Security tooling should prioritize context, scope enforcement, validation, and structured output over
-          unthrottled scanning—reflected in projects like ReflexionX and SWATH.
+      <div class="col-span-12 md:col-span-4">
+        <p class="font-log text-xs text-[var(--accent)]">03 · Engineering</p>
+        <h3 class="mt-2 text-lg font-semibold text-[var(--text-primary)]">Signal-driven tooling</h3>
+        <p class="mt-2.5 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+          Offensive tooling prioritizes context classification, scope enforcement, execution verification, and structured reporting—as built in ReflexionX and SWATH.
         </p>
       </div>
     </div>
   </section>
 
-  <!-- Academic Background & Learning Journey -->
-  <section class="mb-14 grid gap-6 lg:grid-cols-2">
-    <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-6">
-      <p class="font-mono text-xs uppercase tracking-widest text-[#39FF88]">// 02 // ACADEMIC</p>
-      <h2 class="mt-1.5 text-xl font-bold text-[#E5E7EB]">Academic Background</h2>
-      <div class="mt-4 space-y-2 border-l-2 border-[#39FF88]/50 pl-4">
-        <p class="font-mono text-xs text-[#36D6E8]">{SITE.academic.period}</p>
-        <h3 class="text-base font-semibold text-[#E5E7EB]">{SITE.academic.degree}</h3>
-        <p class="text-sm text-[#8B949E]">
-          {SITE.academic.institution} · {SITE.academic.university}
-        </p>
-        <p class="pt-1 text-xs leading-relaxed text-[#8B949E]">
-          Combining computer engineering coursework (operating systems, networking, software engineering) with
-          self-directed offensive security tooling and kernel internals research.
-        </p>
-      </div>
+  <section class="mt-16 grid grid-cols-12 gap-10 border-t border-[var(--border)] pt-14">
+    <div class="col-span-12 lg:col-span-6">
+      <h2 class="text-xl font-semibold text-[var(--text-primary)]">
+        Research &amp; tooling milestones
+      </h2>
+      <ul class="mt-5 divide-y divide-[var(--border)] text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+        <li class="flex gap-5 py-4 first:pt-0">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">Windows</span>
+          <span>Built <code>windows-kernel-internals-lab</code> (Ring 3/Ring 0 guides + 615-line Process Hollowing C PoC) and 8 Windows Internals deep dives.</span>
+        </li>
+        <li class="flex gap-5 py-4">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">Web / XSS</span>
+          <span>Engineered <code>ReflexionX</code> v1.0.0—a 10-phase context-aware XSS pipeline with CSP parsing, DOM AST tracing, and Playwright execution verification.</span>
+        </li>
+        <li class="flex gap-5 py-4 last:pb-0">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">Recon / AD</span>
+          <span>Hardened the <code>SWATH</code> 7-phase containerized recon orchestrator and documented Kerberos/NTLM domain authentication mechanics.</span>
+        </li>
+      </ul>
     </div>
 
-    <div class="rounded-xl border border-[#263241] bg-[#0D121A] p-6">
-      <p class="font-mono text-xs uppercase tracking-widest text-[#36D6E8]">// 03 // JOURNEY</p>
-      <h2 class="mt-1.5 text-xl font-bold text-[#E5E7EB]">Learning &amp; Research Progression</h2>
-      <ul class="mt-4 space-y-3 text-sm text-[#8B949E]">
-        <li class="flex gap-3">
-          <span class="font-mono text-xs text-[#39FF88]">[2025]</span>
-          <span>Built foundational Windows automation scripts (<code class="font-mono text-xs text-[#E5E7EB]">Rename-Files</code>) and began exploring web &amp; system security workflows.</span>
+    <div class="col-span-12 lg:col-span-6">
+      <h2 class="text-xl font-semibold text-[var(--text-primary)]">
+        Adversary &amp; detection alignment
+      </h2>
+      <ul class="mt-5 divide-y divide-[var(--border)] text-[0.95rem] leading-relaxed text-[var(--text-secondary)]">
+        <li class="flex gap-5 py-4 first:pt-0">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">Memory</span>
+          <span>Mapping <code>MEM_IMAGE</code> to <code>MEM_PRIVATE</code> VAD anomalies and <code>PEB-&gt;Ldr</code> module gaps across hollowing and reflective loading.</span>
         </li>
-        <li class="flex gap-3">
-          <span class="font-mono text-xs text-[#39FF88]">[2026 Q1–Q2]</span>
-          <span>Published Windows Internals deep dives on Medium &amp; Knowledge-Base, built <code class="font-mono text-xs text-[#E5E7EB]">windows-kernel-internals-lab</code>, and engineered <code class="font-mono text-xs text-[#E5E7EB]">ReflexionX</code>.</span>
+        <li class="flex gap-5 py-4">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">Kernel</span>
+          <span>Analyzing how <code>ntdll.dll</code> inline hooks, kernel notify routines, minifilters, and BYOVD IOCTL surfaces interact.</span>
         </li>
-        <li class="flex gap-3">
-          <span class="font-mono text-xs text-[#39FF88]">[2026 Q3–Q4]</span>
-          <span>Contributed to the collaborative <code class="font-mono text-xs text-[#E5E7EB]">SWATH</code> recon framework, documented Reflective DLL Injection &amp; Active Directory authentication, and studied Kubernetes security fundamentals.</span>
+        <li class="flex gap-5 py-4 last:pb-0">
+          <span class="font-log w-24 shrink-0 text-xs text-[var(--accent)]">SIEM</span>
+          <span>Translating offensive scanner events into Splunk JSON, ArcSight CEF, and IBM QRadar LEEF formats inside SWATH.</span>
         </li>
       </ul>
     </div>
   </section>
 
-  <!-- Technical Focus Areas -->
-  <section>
+  <section class="pt-16">
     <SectionHeader
-      index="04 // INTERESTS"
-      title="Technical Interests"
-      actionHref="/skills/"
-      actionLabel="View Skills Matrix"
+      index="02"
+      title="Technical Domains"
+      actionHref="/research/"
+      actionLabel="Browse research"
     />
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {
-        TECHNICAL_INTERESTS.map((item) => (
-          <div class="rounded-xl border border-[#263241] bg-[#111923] p-4">
-            <p class="font-mono text-[11px] text-[#36D6E8]">{item.code}</p>
-            <h3 class="mt-1 text-sm font-semibold text-[#E5E7EB]">{item.title}</h3>
-            <p class="mt-1.5 text-xs leading-relaxed text-[#8B949E]">{item.summary}</p>
-          </div>
-        ))
-      }
+    <div class="table-scroll">
+      <table class="w-full border-collapse text-left">
+        <thead>
+          <tr class="border-b border-[var(--border-strong)] text-xs font-medium text-[var(--text-muted)]">
+            <th class="py-3 pr-6">Track</th>
+            <th class="py-3 pr-6">Domain</th>
+            <th class="py-3">Focus areas</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--border)] text-[0.95rem]">
+          {
+            TECHNICAL_INTERESTS.map((item) => (
+              <tr>
+                <td class="font-log whitespace-nowrap py-4 pr-6 text-xs text-[var(--accent)]">{item.code}</td>
+                <td class="whitespace-nowrap py-4 pr-6 font-medium text-[var(--text-primary)]">{item.title}</td>
+                <td class="py-4 text-sm leading-relaxed text-[var(--text-secondary)]">{item.summary}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
     </div>
   </section>
 </BaseLayout>
