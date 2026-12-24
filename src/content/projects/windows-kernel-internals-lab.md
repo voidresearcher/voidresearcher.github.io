@@ -93,6 +93,14 @@ Provides structured logging templates for recording WinDbg `!process` output, `D
 
 ---
 
+## References
+
+- **Microsoft Learn** — *Windows Kernel-Mode Driver Architecture*, *Filter Manager Concepts*, *`CreateProcessW` / `NtUnmapViewOfSection`*
+- **MITRE ATT&CK T1055.012** — *Process Hollowing*
+- **Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon** — *Windows Internals, Part 1 & 2* (7th Edition)
+
+---
+
 ## Related Research
 
 - [Windows API Stack, Native Transitions & Process Memory Boundaries](/research/windows-api-and-process-boundaries/)

@@ -41,8 +41,9 @@ A finding is only promoted past "candidate reflection" once **Playwright Chromiu
 
 ---
 
-## Security Implications & Limitations
+## Security Implications, Defense & Limitations
 
+- **Primary Mitigations**: Apply strict **context-aware output encoding** at render time (HTML, attribute, JS string, URL), sanitize rich HTML with maintained allow-list libraries (e.g., **DOMPurify**), deploy nonce-based **Content Security Policy** (`script-src 'nonce-...' 'strict-dynamic'; object-src 'none'; base-uri 'none'`), and enforce **Trusted Types** to block raw string assignments into DOM sinks (`innerHTML`, `eval`).
 - **Dynamic JS frameworks**: Heavily obfuscated SPA bundles can hide runtime data flows from static AST matching; headless execution remains essential for final validation.
 - **Auth & session scope**: Stored XSS verification requires dedicated authenticated test accounts and cleanup discipline to avoid leaving persistent probes in shared staging environments.
 

@@ -154,6 +154,15 @@ net accounts /domain
 
 ---
 
+## 7. Detection & Defensive Controls
+
+- **LDAP Reconnaissance Telemetry**: Enable **Directory Service Event ID `1644`** (with adjusted `Expensive Search Results Threshold` / `Inefficient Search Results Threshold`) or monitor LDAP traffic via Defender for Identity / ETW (`Microsoft-Windows-LDAP-Client`) for bulk queries filtering `servicePrincipalName=*`, `userAccountControl`, or `nTSecurityDescriptor`.
+- **BloodHound / SharpHound Collection**: Alert on rapid sequential **SAMR (`MS-SAMR`) / SRVSVC (`NetSessionEnum`) / SMB `445`** fan-out from a single non-admin workstation across many hosts, and **Event ID `4662`** bursts.
+- **Anonymous & Legacy Restrictions**: Enforce `RestrictAnonymous` = 2, require **LDAP signing + channel binding (EPA)**, disable NetBIOS/LLMNR where unused, and store service passwords in **gMSAs** rather than LDAP `description` fields.
+- **Privileged Group Hygiene**: Continuously audit Tier-0 ACLs (`GenericAll`, `WriteDacl`, `WriteOwner`, `DCSync`) using automated graph review (BloodHound / PingCastle).
+
+---
+
 ## References
 
 - Microsoft Learn — [Active Directory Domain Services Overview](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/active-directory-domain-services-overview)

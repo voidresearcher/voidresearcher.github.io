@@ -138,6 +138,15 @@ python3 dom_analyzer.py --test
 
 ---
 
+## References
+
+- **W3C Content Security Policy Level 3** — `script-src` nonces, hashes, and `'strict-dynamic'`
+- **OWASP Cross-Site Scripting Prevention Cheat Sheet** — Context-aware output encoding
+- **Playwright Documentation** — Headless Chromium automation and `dialog` event interception
+- **FIRST CVSS v3.1 Specification** — Severity scoring methodology
+
+---
+
 ## Related Research
 
 - [Context-Aware XSS Classification, CSP Parsing & Headless Execution Triage](/research/context-aware-xss-and-csp-validation/)

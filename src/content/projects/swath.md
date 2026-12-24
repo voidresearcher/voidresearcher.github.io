@@ -137,6 +137,14 @@ Inspecting `modules/` and `core/orchestrator_v2.py` confirms **19 implemented Py
 
 ---
 
+## References
+
+- **ArcSight Common Event Format (CEF)** & **IBM QRadar LEEF** normalization specifications
+- **Docker Engine Documentation** — Non-root container isolation and memory limits
+- **MITRE ATT&CK TA0043** — *Reconnaissance*
+
+---
+
 ## Related Research
 
 - [Tag-Driven Recon Orchestration, WAF Adaptation & SIEM Normalization](/research/tag-driven-recon-and-siem-telemetry/)
