@@ -10,22 +10,52 @@ relatedArticle: "/projects/swath/"
 order: 6
 ---
 
-## Research Summary
+## Research Summary & Problem Statement
 
-Security automation tools fail in real assessments when they ignore target defenses, host capacity, scope boundaries, and auditability. Building and hardening **SWATH** surfaced several practical security-engineering patterns.
+Linear bash scripts fail quickly on real-world reconnaissance engagements: they waste hours scanning dead hosts, trigger WAF rate limits indiscriminately, exhaust container memory under parallel tool runs, and leave no structured audit trail for defensive correlation.
+
+Building and hardening **SWATH** surfaced four practical security-engineering patterns for turning heterogeneous offensive CLI tools into an observable, resumable, scope-safe pipeline.
 
 ---
 
 ## Engineering Patterns Verified in Code
 
-1. **Conditional Execution via Confidence-Tiered Tags**:
-   - `TagManager` decouples phases from rigid scripts: `httpx` emits `has_live_web` and confidence-scored `has_waf`; `whatweb`/`wappalyzer` emit `has_wordpress` or `has_api`, gating downstream `wpscan` or `arjun` via YAML `if_tag` conditions.
-2. **Safety Guardrails (`ScopeEnforcer`, `BudgetTracker`, Phase 7 Gate)**:
-   - Wildcard scope validation blocks out-of-scope domains before execution; request/time budgets prevent runaway scans; Phase 7 pauses for operator `y/N` confirmation before active vulnerability probes run.
-3. **Resource-Aware Execution & Checkpointing**:
-   - `AdaptiveScheduler` and `SmartTimeoutV2` inspect output growth and CPU/IO deltas (`psutil`) inside a memory-capped Kali Docker container, while `checkpoint.json` enables clean scan resumption.
-4. **Blue-Team Telemetry Bridge (`core/siem_formatter.py`)**:
-   - Normalizes scanner execution events with `data/tool_fingerprints.json` (`detection_risk` / `defender_visibility`) into Splunk JSON, Micro Focus ArcSight CEF, and IBM QRadar LEEF.
+### 1. Conditional DAG Execution via Confidence-Tiered Tags (`TagManager`)
+Instead of hardcoding sequential tool chains, SWATH decouples discovery from active probing through a confidence-scored tag bus:
+- `httpx` emits `has_live_web` alongside confidence-tiered `has_waf` signals when WAF headers or block pages appear.
+- `whatweb` / `wappalyzer` emit stack tags such as `has_wordpress` or `has_api`.
+- Downstream YAML workflow definitions gate heavy modules (`wpscan`, `arjun`, template scanners) on explicit `if_tag` preconditions—eliminating irrelevant scans automatically.
+
+### 2. Safety Guardrails (`ScopeEnforcer`, `BudgetTracker`, Phase 7 Gate)
+Automation amplifies mistakes if scope checks are optional. SWATH enforces three hard boundaries:
+- **`ScopeEnforcer`**: Validates wildcard domain/CIDR patterns prior to invoking any subprocess, blocking out-of-scope redirects or newly discovered third-party domains.
+- **`BudgetTracker`**: Caps total runtime and request volume to prevent accidental denial-of-service against fragile targets.
+- **Phase 7 Interactive Gate**: Pauses before active vulnerability exploitation probes, requiring explicit operator `y/N` confirmation.
+
+### 3. Resource-Aware Scheduling & Crash Resumption
+Parallel subprocess orchestration inside a memory-capped Kali Docker container requires active backpressure:
+- `AdaptiveScheduler` and `SmartTimeoutV2` monitor real-time output growth, CPU load, and memory/IO deltas via `psutil`, killing genuinely stalled processes while letting productive long-running scans finish.
+- State snapshots written to `checkpoint.json` allow interrupted scans to resume cleanly from the last completed phase without re-running noisy early recon.
+
+### 4. Blue-Team Telemetry Bridge (`core/siem_formatter.py`)
+Offensive engineering benefits from understanding defender visibility. SWATH enriches tool execution events with metadata from `data/tool_fingerprints.json` (`detection_risk`, `defender_visibility`) and normalizes output directly into:
+- **Splunk** JSON event streams
+- **Micro Focus ArcSight** Common Event Format (CEF)
+- **IBM QRadar** Log Event Extended Format (LEEF)
+
+---
+
+## Limitations & Future Directions
+
+- Subprocess parsing remains coupled to upstream CLI output formats; version pinning inside Docker keeps schemas deterministic.
+- WAF adaptation currently tunes concurrency and timing rather than performing semantic payload mutating evasion.
+
+---
+
+## References
+
+- **ArcSight Common Event Format (CEF)** & **IBM QRadar LEEF** normalization specifications
+- **MITRE ATT&CK TA0043** — *Reconnaissance*
 
 ---
 

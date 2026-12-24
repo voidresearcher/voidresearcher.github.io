@@ -82,6 +82,26 @@ Provides structured logging templates for recording WinDbg `!process` output, `D
 
 ---
 
+## Verified Limitations & Future Development
+
+- **Limitations**:
+  - The repository commits the full 615-line userland `Process_hollowing/process_hollowing.c` source file and all 6 lab walkthroughs (`docs/01..06`), while kernel driver `.c` source files are referenced as build exercises in the lab guides rather than committed directly as prebuilt `.sys` binaries.
+  - Running `bcdedit /set testsigning on` weakens driver signature enforcement and **must never** be enabled outside disposable VM snapshots.
+- **Future Development**:
+  - Add companion Sysmon/ETW-Ti capture configs aligned with each lab (`01`–`06`) so readers can correlate `WinDbg` output directly against Windows Event Logs.
+  - Document memory-integrity (HVCI) behavior deltas observed when testing the same driver-loading steps on Windows 11.
+
+---
+
+## Related Research
+
+- [Windows API Stack, Native Transitions & Process Memory Boundaries](/research/windows-api-and-process-boundaries/)
+- [EDR Hooking, Kernel Callbacks & BYOVD Blinding Mechanics](/research/edr-hooking-callbacks-and-byovd/)
+- [Process Hollowing from First Principles](/blog/process-hollowing/)
+- [BYOVD Explained — How Attackers Use Signed Drivers to Kill EDRs](/blog/byovd-explained/)
+
+---
+
 ## Lab Safety & VM Requirements
 
 - **Environment**: Isolated Windows 10/11 VM (VMware or VirtualBox, 4GB+ RAM) with snapshots before every run.

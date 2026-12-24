@@ -2191,3 +2191,26 @@ The SSH key provided root.
 That is the mindset I want to carry into future machines:
 
 > **Enumerate, understand the trust boundaries, build a hypothesis, test it, and keep connecting the information you discover.**
+
+---
+
+## 43. Defensive Lessons & Remediation Matrix
+
+| Stage | Root Cause | Hardening & Detection |
+|---|---|---|
+| MCPJam 1.4.2 RCE (`CVE-2026-23744`) | Unpatched public-facing MCP tooling permitting remote command execution | Patch or isolate MCP developer tooling behind a VPN/reverse proxy; never expose dev inspectors to untrusted networks |
+| JupyterLab token exposure in `ps` | Passing authentication tokens via command-line arguments visible in `/proc/<pid>/cmdline` | Store Jupyter tokens in config files (`0600`) or environment/secret stores, enable `hidepid=2` on `/proc` where appropriate, and isolate multi-user hosts |
+| Root-owned service using user-writable `PATH` | `opsmcp.service` and `jupyter.service` referencing `/home/analyst/jupyter-env/bin` while running as `root` | Never run `root` systemd units using virtualenvs or binaries writable by unprivileged users |
+| Hard-coded API key in readable `/opt/opsmcp/server.py` | Secret embedded in world-/group-readable Python source | Enforce `0640 root:root` permissions on privileged service code and load API secrets from a dedicated root-only secret store (`0600`) |
+| `ops._admin_dump` returning `/root/.ssh/id_rsa` | Internal API holding excessive privilege and exposing raw SSH private keys over HTTP | Remove credential-dump endpoints completely, disallow direct root SSH key login (`PermitRootLogin no`), and audit loopback service capabilities |
+
+---
+
+## 44. References
+
+- **Linux `proc(5)` Manual** — `hidepid` mount option and `/proc/<pid>/cmdline` visibility
+- **Jupyter Server Documentation** — *Security in the Jupyter Server (Token Authentication)*
+- **OWASP Secrets Management Cheat Sheet** — Avoiding hard-coded API keys in source code
+- **MITRE ATT&CK T1190** — *Exploit Public-Facing Application*
+- **MITRE ATT&CK T1552.001** — *Unsecured Credentials: Credentials In Files*
+- **MITRE ATT&CK T1574.007** — *Hijack Execution Flow: Path Interception by PATH Environment Variable*

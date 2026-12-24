@@ -117,6 +117,32 @@ Inspecting `modules/` and `core/orchestrator_v2.py` confirms **19 implemented Py
 
 ---
 
+## Dependencies & Runtime Environment
+
+- **Container Runtime**: Docker & Docker Compose executing `Dockerfile.kali` (`kalilinux/kali-rolling:latest`, non-root user `swath`, `uid=1000`).
+- **Core Stack**: Python venv, Go security binaries, Node.js/Wappalyzer, SQLite (`~/.swath/history.db`), Flask dashboard (`dashboard/app.py`), and `psutil` for resource monitoring.
+- **Optional AI Layer**: OpenRouter API credentials when enabling `ai/methodology_engine.py` or `ai/report_generator.py`.
+
+---
+
+## Verified Limitations & Future Development
+
+- **Limitations**:
+  - The current `modules/` tree implements **19 modules** across 7 phases (even though one section of the repository README cites "31 curated tools").
+  - Module parsers rely on upstream CLI tool output schemas; pinning tool versions inside `Dockerfile.kali` is required to prevent breaking changes.
+  - WAF adaptation currently focuses on concurrency throttling and User-Agent rotation rather than semantic payload mutation.
+- **Future Development**:
+  - Harmonize README tool matrix counts with implemented `modules/` entries.
+  - Expand automated unit/integration tests covering `SIEMFormatter` and `checkpoint.json` recovery paths.
+
+---
+
+## Related Research
+
+- [Tag-Driven Recon Orchestration, WAF Adaptation & SIEM Normalization](/research/tag-driven-recon-and-siem-telemetry/)
+
+---
+
 ## My Contributions & Development Status
 
 - **Role**: Collaborative contributor alongside `prince-dholakiya`.

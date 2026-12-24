@@ -56,14 +56,30 @@ Last updated: 2026-12-24
 | `11-av-edr-evasion-and-windows-tradecraft.md` | PUBLISHABLE | Batch 3C: Ring 3/0 sensors, indirect syscall asm stub, AMSI/ETW-Ti, injection matrix, `fltmc`/HVCI checks, refs |
 | `12-red-team-persistence-c2-and-opsec.md` | PUBLISHABLE | Batch 3C: Host & AD persistence commands (`schtasks`/`reg`/`sc`/Golden/Silver/Ticketer), C2 redirectors, hardening, refs |
 
-### Labs (`src/content/labs/`)
-- `devhub.md` (3,244 words) — NEEDS MINOR REVISION (add summary & defensive lessons)
-- `active.md` (580 words), `bedside.md` (570 words), `forest.md` (584 words) — NEEDS TECHNICAL REVISION (expand why each vuln works + detection/remediation)
-- `reactor.md` (438 words), `sauna.md` (460 words) — NEEDS TECHNICAL REVISION (expand underlying protocol/exploit reasoning + remediation)
+### Labs (`src/content/labs/`) — All 6 Walkthroughs Upgraded (Batch 4A)
+| Lab | Status | Key Additions |
+|---|---|---|
+| `active.md` | PUBLISHABLE | SMB null session & MS14-025 AES-256 static key internals, flag tables, Kerberos TGS-REP mechanics, `psexec` artifacts, Event IDs `4769`/`5140`/`5145`/`7045`, refs |
+| `bedside.md` | PUBLISHABLE | VHost `Host`-header routing, `pdfminer.six` CMap/`pickle.__reduce__` VM (`CVE-2025-64512`), container boundary checks, `esm.sh` traversal (`CVE-2025-59341`), PyTorch ZIP+pickle (`CVE-2025-58756`), refs |
+| `devhub.md` | PUBLISHABLE | Preserved all 42 walkthrough sections; added Section 43 Defensive Lessons & Remediation Matrix + Section 44 References |
+| `forest.md` | PUBLISHABLE | `MS-SAMR` null-session mechanics, `UF_DONT_REQUIRE_PREAUTH` & AS-REP theory, nested `Account Operators` -> `Exchange Windows Permissions` -> `MS-DRSR` DCSync, Event IDs `4768`/`4720`/`4728`/`5136`/`4662`, refs |
+| `reactor.md` | PUBLISHABLE | RSC Flight protocol headers (`CVE-2025-55182`), SQLite/unsalted MD5 rationale, V8 Inspector/CDP `Runtime.evaluate` & SSH `-L` tunnel mechanics, remediation matrix, refs |
+| `sauna.md` | PUBLISHABLE | OSINT + `kerbrute userenum` lockout safety, corrected `$23$` (`-m 18200`) vs `$18$` (`-m 32200`) Hashcat guidance, Winlogon AutoLogon vs LSA Secrets, `MS-DRSR` DCSync, Event IDs `4768`/`4771`/`4662`, refs |
 
-### Research Briefs (`src/content/research/`)
-All 6 briefs (`189–248` words) are concise index summaries linking to full blog posts/projects — expand into standalone technical summaries with clear scope, methodology, and authoritative references.
+### Research Briefs (`src/content/research/`) — All 6 Briefs Upgraded (Batch 4B)
+| Brief | Status | Key Additions |
+|---|---|---|
+| `active-directory-authentication-internals.md` | PUBLISHABLE | Standalone scope, Kerberos `AS`/`TGS`/PAC & NTLM breakdown, telemetry/hardening matrix, RFC 4120/4757 & MS-NLMP/MS-PAC refs |
+| `context-aware-xss-and-csp-validation.md` | PUBLISHABLE | 4-way reflection grammar, CSP nonce/hash parsing, DOM/stored flow mechanics, Playwright limits, W3C/OWASP/CWE-79 refs |
+| `edr-hooking-callbacks-and-byovd.md` | PUBLISHABLE | User-mode hooks & indirect/unhook artifacts, kernel callbacks/`ObRegisterCallbacks`/minifilters, BYOVD Event IDs `7045`/`6`, LOLDrivers/MITRE refs |
+| `in-memory-execution-and-hollowing.md` | PUBLISHABLE | `ReflectiveLoader` steps, Process Hollowing VAD transition mechanics, DLL hijacking variants & Sysmon Event `7`, MITRE refs |
+| `tag-driven-recon-and-siem-telemetry.md` | PUBLISHABLE | Tag DAG gating, `ScopeEnforcer`/`BudgetTracker`/Phase 7 gate, `psutil` scheduling/checkpoints, CEF/LEEF normalization, limitations & refs |
+| `windows-api-and-process-boundaries.md` | PUBLISHABLE | `Nt*` vs `Zw*` `PreviousMode` nuance, `_EPROCESS`/VAD/token/handle invariants, Ring 3/0 `SYSCALL`/IOCTL boundaries, Windows Internals refs |
 
-### Projects (`src/content/projects/`)
-- `reflexionx.md` (526 words), `swath.md` (698 words), `windows-kernel-internals-lab.md` (437 words) — NEEDS MINOR REVISION (add execution flow, dependencies, verified limitations & future work)
-- `wintrace.md` (285 words) — INCOMPLETE — SOURCE MATERIAL REQUIRED (intentionally restricted unpublished research concept)
+### Projects (`src/content/projects/`) — Batch 4C
+| Project | Status | Key Additions |
+|---|---|---|
+| `reflexionx.md` | PUBLISHABLE | Added Dependencies & Runtime Requirements, Verified Limitations & Roadmap, Related Research link |
+| `swath.md` | PUBLISHABLE | Added Dependencies & Runtime Environment, Verified Limitations (19 vs 31 README audit) & Future Development, Related Research link |
+| `windows-kernel-internals-lab.md` | PUBLISHABLE | Added Verified Limitations (driver source notes & `testsigning` safety) & Future Development, Related Research links |
+| `wintrace.md` | INCOMPLETE — SOURCE MATERIAL REQUIRED | Intentionally restricted unpublished research concept (kept intact) |

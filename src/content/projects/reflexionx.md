@@ -118,7 +118,33 @@ python3 dom_analyzer.py --test
 
 ---
 
+## Dependencies & Runtime Requirements
+
+- **Core Runtime**: Python 3.8+, Bash, `curl`, and Chromium binaries installed via `playwright install chromium`.
+- **External Recon / Scan Binaries**: `gau`, `waybackurls`, `katana`, `httpx`, `dalfox`, `XSStrike`, `nuclei`.
+- **Optional AI Layer**: API key or local endpoint for any supported provider configured through `ai_core.py` (OpenRouter, OpenAI, Anthropic, Gemini, Ollama, LM Studio, vLLM, Together, or Groq).
+
+---
+
+## Verified Limitations & Future Development
+
+- **Limitations**:
+  - Multi-scanner orchestration depends on external CLI binaries remaining compatible with expected output formats.
+  - Headless Playwright verification increases scan latency compared to raw HTTP fuzzing, and authenticated stored XSS chains require explicit session cookies and target-safe cleanup.
+  - Heavily obfuscated client-side SPA bundles can limit static AST source-to-sink precision (`dom_analyzer.py`), requiring runtime browser validation as the final arbiter.
+- **Future Work (Roadmap)**:
+  - `v1.1.0`: Expanded phase dispatch and richer tool-use integration inside `reflexion_agent.py`.
+  - `v2.0.0`: Distributed worker scanning and centralized findings aggregation.
+
+---
+
+## Related Research
+
+- [Context-Aware XSS Classification, CSP Parsing & Headless Execution Triage](/research/context-aware-xss-and-csp-validation/)
+
+---
+
 ## Development Status & Scope
 
-- **Status**: **Active (`v1.0.0`)** — modular Python & Bash architecture with self-test hooks across core modules; roadmap notes `v1.1.0` (expanded phase dispatch/tool use) and `v2.0.0` (distributed scanning).
+- **Status**: **Active (`v1.0.0`)** — modular Python & Bash architecture with self-test hooks across core modules.
 - **Authorization**: Designed strictly for authorized penetration testing, bug bounty programs, and vulnerable practice labs (DVWA, Google XSS Game, PortSwigger Web Security Academy).
