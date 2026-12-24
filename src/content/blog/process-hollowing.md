@@ -5,6 +5,8 @@ pubDate: 2026-04-04
 order: 5
 tags: ['windows-internals', 'process-injection', 'malware', 'api']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 6
 mediumUrl: "https://medium.com/@nimeshnakum3/process-hollowing-from-first-principles-no-tools-just-windows-api-d0b82808f81e"
 featured: false
 ---

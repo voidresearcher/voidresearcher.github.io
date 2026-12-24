@@ -5,6 +5,8 @@ pubDate: 2026-04-06
 order: 3
 tags: ['windows-internals', 'credential-dumping', 'lsass', 'mimikatz']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 5
 mediumUrl: "https://medium.com/@nimeshnakum3/why-attackers-love-lsass-exe-a-deep-dive-into-the-windows-credential-store-46c28ee3d345"
 featured: true
 ---
@@ -35,7 +37,7 @@ Windows Process Tree
 
 *   SMSS.exe (Session Manager Subsystem) starts at boot and creates the first system session (Session 0).
 *   SMSS launches Wininit.exe (Windows Initialization Process).
-*   Wininit.exe is the direct parent of LSASS. It spawns `lsass.exe`, along with `services.exe` (Service Control Manager) and `lsaiso.exe` (if Credential Guard is on).
+*   Wininit.exe is the direct parent of LSASS. It spawns `lsass.exe` and `services.exe` (Service Control Manager). When Credential Guard is enabled, the isolated LSA process `lsaiso.exe` also runs in the VBS secure world (VTL1); it is a separate process, not a module inside `lsass.exe`.
 *   Once started, LSASS runs indefinitely. If it is terminated or crashes, Windows will immediately trigger a system reboot because the OS cannot function without its security authority.
 
 ## Privileges and Capabilities it Has
@@ -44,10 +46,10 @@ LSASS runs under the NT AUTHORITY\\SYSTEM account (the highest possible privileg
 Its key “superpowers” includes:
 
 *   Security Token Generation: It creates the access tokens that determine exactly what files, folders, and network resources a user can access.
-*   Credential Handling: It is the only process authorized to handle and cache sensitive material like NTLM hashes, Kerberos tickets (TGTs), and sometimes plaintext passwords for Single Sign-On (SSO).
+*   Credential Handling: It is the primary process handling and caching sensitive material such as NTLM hashes, Kerberos tickets, and sometimes plaintext passwords for Single Sign-On (SSO). With Credential Guard enabled, protected domain secrets are instead held by the isolated LSA process (`lsaiso.exe`) in VBS, and `lsass.exe` communicates with it over RPC.
 *   Security Policy Enforcement: It enforces password complexity, account lockouts, and user rights (e.g., who can shut down the system or back up files).
 *   Writing to Security Logs: LSASS is responsible for generating and writing events to the Windows Security Log, such as successful and failed login attempts.
-*   Memory Isolation (RunAsPPL): On modern Windows, it has the capability to run as a Protected Process Light (PPL). This prevents even other Administrator-level processes from reading its memory or injecting code into it, unless they are also specifically signed and trusted by Microsoft.
+*   Memory Isolation (RunAsPPL): On modern Windows, LSASS can run as a Protected Process Light (PPL). This prevents non-PPL processes — including Administrator/SYSTEM processes holding `SeDebugPrivilege` — from opening LSASS with memory-read or injection rights unless the caller also has a compatible, equal-or-higher protection level and signer. It is a strong user-mode boundary, not absolute: kernel-mode code, a signed PPL caller, or a kernel driver that alters process protection can still reach it.
 
 ## LSASS Internal Architecture and Components
 
@@ -73,14 +75,14 @@ As an attacker, you don’t care about all of them. You care about three:
 
 The wdigest story matters.
 
-wdigest was designed for HTTP Digest authentication — a protocol that mathematically requires the plaintext password to function. So Windows stored it. In memory. In lsass. Microsoft disabled wdigest by default in Windows 8.1+ but the registry key still exists:
+wdigest was designed for HTTP Digest authentication — a protocol that mathematically requires the plaintext password to function. So Windows stored it. In memory. In lsass. Microsoft disabled WDigest cleartext caching by default in Windows 8.1 / Server 2012 R2 and later; the registry value can still re-enable it on systems where the provider is present:
 
 ```text
 HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest
 UseLogonCredential = 1  ← re-enables cleartext storage
 ```
 
-Attackers with admin access can flip this key, wait for a user to re-authenticate, and then pull cleartext from lsass memory.
+Attackers with admin access can flip this key, wait for a user to re-authenticate (or for a new logon session), and then pull cleartext from lsass memory on systems without Credential Guard. On modern Windows the change generally does not expose passwords from *existing* logon sessions, and Credential Guard prevents protected domain secrets from being exposed through this path even if the value is set.
 
 ## LSASS As Attacker’s Perspective
 
@@ -109,7 +111,7 @@ Mimikatz does **not** use static hardcoded addresses for credentials—every Win
 
 * **Flow**: `privilege::debug` (`SeDebugPrivilege`) → `OpenProcess(lsass, PROCESS_VM_READ)` → `ReadProcessMemory` → signature-scan `lsasrv.dll` → extract `h3DesKey`/`hAesKey` + `LogonSessionList` → decrypt SSP blobs locally.
 * **Why `privilege::debug` is needed**: `lsass.exe`'s DACL blocks standard administrators; `SeDebugPrivilege` instructs the kernel's Security Reference Monitor to bypass the DACL check on non-PPL processes.
-* **Why Credential Guard breaks this**: With Credential Guard enabled, `LsaProtectMemory` no longer holds the master key in `lsasrv.dll` (VTL0). Secrets are isolated inside **`lsaiso.exe` in VTL1**, protected by the hypervisor.
+* **Why Credential Guard breaks this**: With Credential Guard enabled, the protected master keys and derived secrets no longer live in `lsasrv.dll` in VTL0. They are isolated inside the LSA isolated process (`lsaiso.exe`) in VTL1, protected by the hypervisor; `lsass.exe` communicates with it via RPC. A memory read of `lsass.exe` alone therefore does not yield the plaintext-protecting keys.
 
 ## Why Mimikatz Fails In Modern Systems
 
@@ -143,47 +145,49 @@ This is exactly why [BYOVD](/blog/byovd-explained/) exists as an attack class. P
 
 ### 2. Credential Guard — The Hard Wall
 
-Credential Guard doesn’t just protect lsass — it moves the credentials out of lsass entirely.
+Credential Guard doesn’t just protect lsass — it moves the protected domain credentials out of lsass's user-mode address space.
 
-Introduced in Windows 10 with VBS (Virtualization-Based Security), it adds a new process: `lsaiso.exe` (Isolated LSA). This process runs in VTL1 — a separate trust zone enforced by the hypervisor, completely invisible to ring 0.
+Introduced in Windows 10 with VBS (Virtualization-Based Security), it runs the isolated LSA process, `LSAIso.exe` (Isolated LSA), in VTL1 — a separate trust zone enforced by the hypervisor. The ordinary LSA instance in `lsass.exe` communicates with it over RPC rather than reading the protected secrets directly. From VTL0 (including Ring 0), the VTL1 memory is not accessible through normal kernel primitives.
 
 ```text
 VTL0 (normal world)          VTL1 (secure world)
 ┌─────────────────┐          ┌─────────────────┐
-│  lsass.exe      │  ←ALPC→  │  lsaiso.exe     │
-│  (your target)  │          │  (holds secrets)│
+│  lsass.exe      │  ←RPC→   │  LSAIso.exe     │
+│  (LSA client)   │          │  (holds secrets)│
 │                 │          │                 │
-│  Gets encrypted │          │  Holds plaintext│
-│  blobs only     │          │  Kerberos keys  │
-│                 │          │  NTLM hashes    │
+│  Receives       │          │  Protected NTLM │
+│  derived blobs  │          │  hashes, TGTs,  │
+│  and tickets    │          │  domain secrets │
 └─────────────────┘          └─────────────────┘
     Ring 0 can reach              Ring 0 cannot reach
 ```
 
-Even with a kernel driver and ring-0 access, you cannot read VTL1 memory. The hypervisor enforces the boundary.
+Even with a kernel driver and ring-0 access, you cannot read VTL1 memory via ordinary kernel reads. The hypervisor enforces the boundary.
 
-What you get when Credential Guard is active: encrypted blobs inside lsass — useless without the keys that live in VTL1.
+With Credential Guard active, protected secrets are not present in plaintext form in `lsass.exe`, and the TGTs and NTLM hashes it protects cannot be simply extracted from a dump of that process. But Credential Guard is not a universal credential shield. Its documented scope is domain credentials (NTLM password hashes and Kerberos TGTs/derived keys); it does not protect local accounts, Microsoft accounts, service tickets, or cached domain verifiers. It also does not prevent privileged malware from abusing credentials already loaded into a session, keyloggers, or physical/offline attacks.
 
-The four scenarios where Credential Guard can still be bypassed:
+Common alternate paths and limitations (not "bypasses" of Credential Guard itself):
 
-1.  Physical access / offline attack — boot from external media, extract credentials from offline hive
-2.  Downgrade attack — disable Credential Guard via Group Policy if you have domain admin
-3.  NTLM relay — you don’t need the hash, just relay the authentication challenge
-4.  Cached credentials — domain cached credentials (DCC2) stored in the registry, not protected by CG .
+1.  Physical access / offline attack — boot from external media and extract credentials from offline hives (SAM/LSA secrets/DPAPI), which Credential Guard does not encrypt.
+2.  Policy change / downgrade — an administrator can disable Credential Guard via policy or firmware settings in some deployments, but this requires reboot and is commonly blocked by UEFI lock; it is not a runtime bypass.
+3.  NTLM relay — relaying does not require recovering the hash, so credential isolation does not prevent relay where signing/EPA is absent. Credential Guard also blocks NTLMv1 SSO and unconstrained delegation scenarios, so some relay paths are curtailed while others remain.
+4.  Other credential stores — local account hashes in SAM, cached domain verifiers (DCC2), DPAPI-protected secrets, and service tickets are not protected by Credential Guard and remain useful targets.
+
+Credential Guard also depends on VBS and hardware virtualization support; verify with `msinfo32` or `Win32_DeviceGuard` rather than assuming it is running.
 
 ## Attack Surface Map — What You Can Still Get
 
 | Target Artifact | No PPL / No CG | PPL (`RunAsPPL`) Only | PPL + Credential Guard (`VTL1`) |
 |---|---|---|---|
 | **NTLM Hash (`msv1_0.dll`)** | Direct read (`OpenProcess` + `ReadProcessMemory`) | Blocked from user mode; requires kernel driver (`_PS_PROTECTION` strip) | Encrypted in `lsass.exe`; plaintext held in `lsaiso.exe` (`VTL1`) |
-| **Kerberos TGT/TGS (`kerberos.dll`)** | Direct read / `sekurlsa::tickets` | Blocked from user mode without Ring 0 | Keys/secrets isolated in `VTL1`; user session tickets usable via relay/delegation |
-| **WDigest Cleartext (`wdigest.dll`)** | Only if `UseLogonCredential = 1` (Windows 8.1+ default `0`) | Same + blocked from user mode | Cleartext never cached in `lsass.exe` |
+| **Kerberos TGT/TGS (`kerberos.dll`)** | Direct read / `sekurlsa::tickets` | Blocked from user mode without Ring 0 | TGT keys/secrets isolated in VTL1; service tickets are not protected by Credential Guard and may remain usable |
+| **WDigest Cleartext (`wdigest.dll`)** | Only if `UseLogonCredential = 1` (Windows 8.1+ default `0`) | Same + blocked from user mode | Protected domain credentials are not exposed from `lsass.exe`; local/non-CG logon sessions may still cache cleartext if enabled |
 | **SAM / SECURITY Hives** | Readable as `SYSTEM` / `SeBackupPrivilege` | Unaffected by LSASS PPL | Unaffected by Credential Guard (offline/local hashes) |
 | **DPAPI Master Keys** | Extractable from LSASS or `%APPDATA%\Microsoft\Protect` | Needs Ring 0 for LSASS cache; disk blobs remain | Isolated domain backup keys still recoverable with DA |
 
 ### Understanding `_PS_PROTECTION`
 
-On Windows 8.1+, `_EPROCESS.Protection` is a single byte (`_PS_PROTECTION`) combining `Type` (bits 0–2: `PsProtectedTypeProtectedLight = 2`, `PsProtectedTypeProtected = 3`), `Audit` (bit 3), and `Signer` (bits 4–7: `PsProtectedSignerLsa = 4`). Reading `lsass.exe` requires a process with an equal or higher protection level and compatible signer.
+On Windows 8.1+, `_EPROCESS.Protection` is a single byte (`_PS_PROTECTION`) combining `Type` (bits 0–2: `0 = None`, `1 = ProtectedLight`, `2 = Protected`), `Audit` (bit 3), and `Signer` (bits 4–7: `PsProtectedSignerLsa = 4`). Reading `lsass.exe` requires a process with an equal or higher protection level and a compatible signer; ordinary SYSTEM or Administrator processes do not qualify. Exploiting a kernel driver that can zero this byte strips the protection without needing to defeat the PPL check itself.
 
 
 ## Other Places Credentials Live
@@ -225,13 +229,16 @@ Lab 2 — Check if Credential Guard is running
 
 ```powershell
 Get-ComputerInfo | select *guard*
+# More precise service check:
+Get-CimInstance -ClassName Win32_DeviceGuard |
+  Select-Object VirtualizationBasedSecurityStatus, SecurityServicesRunning
 ```
 
 Or via GUI:
 
 msinfo32 → System Summary → Virtualization-based security
 
-If Credential Guard is active, you will see `lsaiso.exe` running in Process Hacker. Its presence alone confirms VTL1 is active.
+If Credential Guard is active, `Win32_DeviceGuard.SecurityServicesRunning` includes `1` (Credential Guard) and you will see the isolated LSA process running in Process Hacker (depending on Windows version and tooling, the isolated LSA process may be displayed as `LSAIso.exe`). Confirm both VBS status and the running service rather than relying on a single indicator.
 
 What this proves: You know before touching lsass whether you’ll get usable credentials or encrypted blobs.
 
@@ -272,6 +279,8 @@ What this proves: You can see exactly which SSP stored which credential — and 
 
 - Microsoft Learn — [Configuring Additional LSA Protection (`RunAsPPL`)](https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection)
 - Microsoft Learn — [Windows Defender Credential Guard Overview](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/)
+- Microsoft Learn — [How Credential Guard Works](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/how-it-works)
+- Microsoft Learn — [Credential Guard Considerations and Known Issues](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/considerations-known-issues)
 - Microsoft Learn — [Sysmon Event ID 10: ProcessAccess](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
 - MITRE ATT&CK — [T1003.001: OS Credential Dumping — LSASS Memory](https://attack.mitre.org/techniques/T1003/001/)
 

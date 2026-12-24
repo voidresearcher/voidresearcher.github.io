@@ -79,6 +79,41 @@ Because `PEB` resides in **user-mode writable memory**, fields like command line
 
 ---
 
+## Memory Management, Tokens & Mitigations
+
+### Virtual Memory and Page Protections
+
+Each process sees its own virtual address space managed by the kernel's Memory Manager. Virtual address descriptors (**VADs**) describe committed regions and whether they are backed by an image file, a pagefile, or private memory. Every page carries access protection (`PAGE_READONLY`, `PAGE_READWRITE`, `PAGE_EXECUTE_READ`, and so on); the CPU enforces execute/write restrictions with hardware page tables.
+
+This architecture creates durable forensic distinctions:
+
+- **Image-backed memory (`MEM_IMAGE`)** comes from a mapped PE file and generally corresponds to a module in the process's loaded-module list.
+- **Private memory (`MEM_PRIVATE`)** is anonymous allocation, which is normal for heaps/stacks but suspicious when it is executable and absent from legitimate JIT or runtime patterns.
+- **Section objects** (`NtCreateSection`/`NtMapViewOfSection`) map files or shared memory; they can be backed by disk or pagefile, so "file-backed" does not automatically mean benign.
+
+Mitigations such as **DEP/NX**, **Control Flow Guard (CFG)**, and process mitigation policies (for example, Code Integrity Guard or Arbitrary Code Guard) constrain where code may execute and which modules may load. They raise the cost of memory-corruption and injection techniques but are not universal; compatibility exceptions and configuration gaps matter.
+
+### Access Tokens, Privileges and Integrity Levels
+
+At logon, the Local Security Authority (LSA) builds an **access token** containing the user's SID, group SIDs, logon session, restrictions, and privileges. When UAC is enabled, an administrator often has both a filtered (standard-user) token and an elevated token; processes run under a chosen token.
+
+- **Privileges** are special rights enabled in the token (for example, `SeDebugPrivilege` for broad process access or `SeLoadDriverPrivilege` for loading drivers). Holding a privilege is distinct from having it enabled, and many operations still require matching object access or an administrative context.
+- **Integrity levels** (Low, Medium, High, System) implement Mandatory Integrity Control, restricting lower-integrity processes from writing to or opening higher-integrity objects even when DACLs would otherwise permit it.
+- Token handles are kernel objects protected by DACLs, which is why token theft, duplication, and impersonation are recurring post-exploitation primitives—and why protecting privileged processes and credentials (`lsass.exe`, Tier-0 accounts) is essential.
+
+### Kernel Boundaries and Isolation
+
+The kernel trusts no user-mode pointer merely because an API accepted it. During a system call or IOCTL, kernel code uses the caller's `PreviousMode` to decide whether parameters must be probed and captured from user memory; native `Nt*`/`Zw*` variants differ in how they set that mode, but neither provides a blanket bypass of validation. Handles are likewise resolved and access-checked against kernel objects rather than passed as raw pointers.
+
+Modern Windows layers stronger isolation on top of Ring 0:
+
+- **VBS/VTL1** hosts security-sensitive components outside the normal kernel trust level.
+- **HVCI** enforces kernel code integrity in VTL1 and restricts executable kernel allocations; it blocks unsigned or invalid kernel code but does not stop all data-only attacks.
+- **Protected Process Light (PPL)** and `RunAsPPL` restrict which processes can open or modify protected processes such as LSASS.
+- **Credential Guard** isolates LSA secrets in `lsaiso.exe` in VTL1; ordinary LSASS communicates with it over RPC, and not all credential types or attack paths are covered (local accounts, Microsoft accounts, service tickets, and offline physical attacks remain outside full protection).
+
+---
+
 ## Object Manager, Handles & Access Control
 
 Windows represents nearly every kernel resource—files, processes, threads, registry keys, mutexes, tokens, and section objects—as a typed **kernel object** managed by the Object Manager (`Ob*` routines).
@@ -132,6 +167,7 @@ Generating an event is distinct from detecting malicious intent: defenders corre
 6. [Why Attackers Love LSASS.exe](/blog/lsass-deep-dive/)
 7. [Process Hollowing from First Principles](/blog/process-hollowing/)
 8. [BYOVD Explained: Signed Drivers & Kernel Abuse](/blog/byovd-explained/)
+9. [Meterpreter Internals: How Reflective DLL Injection Actually Works](/blog/meterpreter-internals/)
 
 ---
 
@@ -140,5 +176,7 @@ Generating an event is distinct from detecting malicious intent: defenders corre
 - Microsoft Learn — [Windows Architecture Overview](https://learn.microsoft.com/en-us/windows-hardware/drivers/gettingstarted/user-mode-and-kernel-mode)
 - Microsoft Learn — [Virtualization-Based Security (VBS) & Credential Guard](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/)
 - Microsoft Learn — [Event Tracing for Windows (ETW)](https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing)
+- Microsoft Learn — [Access Tokens](https://learn.microsoft.com/en-us/windows/win32/secauthz/access-tokens)
+- Microsoft Learn — [Process Mitigation Policy Attributes (`UpdateProcThreadAttribute`)](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)
 - Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon — *Windows Internals, Part 1 & Part 2* (7th Edition)
 - Microsoft Learn — [Object Manager & Handles](https://learn.microsoft.com/en-us/windows/win32/sysinfo/object-categories)

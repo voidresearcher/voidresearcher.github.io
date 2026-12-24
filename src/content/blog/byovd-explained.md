@@ -5,6 +5,8 @@ pubDate: 2026-04-05
 order: 4
 tags: ['windows-internals', 'byovd', 'kernel', 'edr-evasion']
 category: "Endpoint Security & EDR"
+series: "Windows Internals"
+part: 7
 mediumUrl: "https://medium.com/@nimeshnakum3/byovd-explained-how-attackers-use-signed-drivers-to-kill-edrs-37a96bde4094"
 featured: false
 ---
@@ -170,9 +172,9 @@ The math works out in the attacker’s favor.
 
 Driver blocklists exist. Microsoft maintains a Vulnerable Driver Blocklist that Windows will enforce. It’s updated through Defender and Windows Update. It helps, It doesn’t cover everything, and new vulnerable drivers surface faster than the list grows.
 
-HVCI (Hypervisor-Protected Code Integrity) is more meaningful. It uses virtualization — VBS like VTL1 , to protect kernel memory from modification and enforces that only validly signed code can execute in Ring 0. It raises the bar significantly — many BYOVD techniques don’t work cleanly against it. The catch is compatibility; older drivers can break, and deployment isn’t universal.
+HVCI (Hypervisor-Protected Code Integrity, marketed as Memory Integrity) is more meaningful, but its guarantee is narrower than many summaries suggest. It uses VBS (Virtualization-Based Security) to move kernel-mode code-integrity decisions into the secure virtual trust level (VTL1): kernel code must be validated before it executes, kernel memory allocations are restricted (for example, no writable-and-executable kernel pages), and the Microsoft vulnerable-driver blocklist is enforced. That breaks many exploit chains that depend on modifying or injecting kernel code. It does **not** make every signed driver safe: a vulnerable signed driver that passes HVCI's code-integrity checks and is absent from the blocklist can still expose a kernel read/write primitive, and data-only attacks against kernel structures are not automatically prevented. The catch is compatibility; older drivers can break, and deployment isn't universal.
 
-Monitoring driver loads is practical right now. Logging when drivers are loaded, checking them against known-vulnerable lists, alerting on unexpected driver load events — this is achievable with most modern security stacks. It’s detective, not preventive, but catching a vulnerable driver being loaded is an actionable signal.
+Monitoring driver loads is practical right now. Logging when drivers are loaded, checking them against known-vulnerable lists, alerting on unexpected driver load events — this is achievable with most modern security stacks. It's detective, not preventive, but catching a vulnerable driver being loaded is an actionable signal. Defender Application Control (WDAC) and the Microsoft vulnerable-driver blocklist can also deny known-bad drivers at load time, though the blocklist is reactive to newly discovered drivers.
 
 The honest reality: detection often happens _after_ trust has already been granted. The IOCTL communication that modifies callback arrays can complete in milliseconds. By the time a driver load alert surfaces in a SIEM, the damage may already be done. Speed of detection and response matters here more than it does for most techniques.
 
@@ -207,9 +209,10 @@ _Understanding this technique matters because it reframes what EDR coverage actu
 | **Windows System Event ID `7045`** | New kernel-mode service (`ServiceType = kernel mode driver`) installed | Triggers on legitimate hardware/AV updates; baseline by hash and signer |
 | **Sysmon Event ID `6`** | Driver loaded with SHA-256 hash, signature status, and signer | Useful for matching against LOLDrivers hash/publisher feeds |
 | **Microsoft Vulnerable Driver Blocklist / WDAC** | Blocks known-vulnerable driver hashes and certificates at load time | Reactive to newly discovered vulnerable signed drivers |
-| **HVCI (Memory Integrity / VBS)** | Enforces code integrity from `VTL1`, blocking unsigned/arbitrary kernel writes | Compatibility constraints with legacy enterprise drivers |
+| **HVCI (Memory Integrity / VBS)** | Moves kernel code-integrity validation into VBS/VTL1, restricts kernel allocations, and enforces the vulnerable-driver blocklist | Does not make a validly signed vulnerable driver safe; data-only kernel attacks remain possible; compatibility constraints with legacy enterprise drivers |
 
 - Microsoft Learn — [Microsoft Recommended Driver Block Rules](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/windows-defender-application-control/design/microsoft-recommended-driver-block-rules)
-- Microsoft Learn — [Hypervisor-Protected Code Integrity (HVCI)](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement)
+- Microsoft Learn — [Enable Virtualization-Based Protection of Code Integrity (HVCI / Memory Integrity)](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
+- Microsoft Learn — [HVCI Enablement on OEM Devices](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement)
 - LOLDrivers — [Living Off The Land Drivers Catalog](https://www.loldrivers.io/)
 - MITRE ATT&CK — [T1068: Exploitation for Privilege Escalation](https://attack.mitre.org/techniques/T1068/) & [T1562.001: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/)

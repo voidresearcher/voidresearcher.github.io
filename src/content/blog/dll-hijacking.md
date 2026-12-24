@@ -5,6 +5,8 @@ pubDate: 2026-04-03
 order: 6
 tags: ['windows-internals', 'dll-hijacking', 'privilege-escalation', 'procmon']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 4
 mediumUrl: "https://medium.com/@nimeshnakum3/dll-hijacking-three-variants-with-procmon-methodology-5026f0e6cf1c"
 featured: false
 ---

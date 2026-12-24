@@ -226,6 +226,8 @@ Using this notation, the response is:
 
 `AS_REP = { PrincipalService, Timestamp, Lifetime, SK_TGS }_K_User { TGT }_K_TGS`
 
+The actual format names these parts explicitly: the `ticket` field contains the TGT (whose encrypted part is protected with the krbtgt/TGS key), and the outer `enc-part` is the client-readable part protected with the user's long-term key. RFC 4120 assigns key usage 2 to the ticket encrypted part and usage 3 to the AS-REP outer `enc-part`; RFC 4757's RC4-HMAC table assigns `T = 2` to the ticket and `T = 8` to the AS-REP encrypted part. The PADATA pre-authentication timestamp, when required, is a separate exchange protected with the client key and a different usage.
+
 The response may look repetitive, but each encrypted part serves a different purpose:
 
 - The client can decrypt the part protected with its own long-term key.
@@ -287,14 +289,16 @@ In the model described here, the service ticket's lifetime cannot exceed either 
 
 The TGS returns two parts:
 
-- The client-readable portion contains the service principal, timestamp, lifetime, and SK_Service. It is encrypted with SK_TGS, which the client already has.
+- The outer/client-readable portion contains the service principal, timestamp, lifetime, and SK_Service. It is encrypted with SK_TGS, which the client already has.
 - The service ticket, T_Service, is encrypted with the long-term key belonging to the target service, represented as K_Service.
 
 A simplified representation of the response is:
 
 `TGS_REP = { PrincipalService, Timestamp, Lifetime, SK_Service }_SK_TGS { T_Service }_K_Service`
 
-On receiving the TGS-REP, the client uses cached SK_TGS to decrypt the client-readable part and recover SK_Service. It stores the session key and service ticket in its credential cache. The ticket remains encrypted, so the client can forward it to the application server without reading its protected contents.
+The actual wire format distinguishes these as the TGS-REP outer `enc-part` and the `ticket` field, whose own `enc-part` holds the service ticket. The outer `enc-part` is protected with the TGS session key (SK_TGS); the service ticket's `enc-part` is protected with the service account's long-term key. In RFC 4120 key-usage numbering, the ticket's `enc-part` uses usage 2, while the outer TGS-REP `enc-part` uses usage 8/9 (depending on which key protects it). RFC 4757's RC4-HMAC table likewise labels the ticket `enc-part` as `T = 2` and the TGS-REP encrypted part as `T = 8`. Confusing these two encrypted parts is a common source of errors when reading traces or reasoning about Kerberoasting: only the ticket's `enc-part` is encrypted with the long-term service key derived from the service account password.
+
+On receiving the TGS-REP, the client uses cached SK_TGS to decrypt the outer portion and recover SK_Service. It stores the session key and service ticket in its credential cache. The ticket remains encrypted, so the client can forward it to the application server without reading its protected contents.
 
 #### 5. Application Request (AP-REQ)
 
@@ -420,8 +424,9 @@ The key point is that the client does not simply send the password to the server
 
 The server must determine whether the response is valid. The validation path depends on the type of account and the environment.
 
-- **Local account authentication:** The server can validate the response against the local account database and its stored credential material.
-- **Domain account authentication:** The server commonly relies on a domain controller to validate the response. In a typical pass-through authentication path, the server forwards the relevant authentication information to a domain controller over the secure Netlogon channel.
+- **Local account authentication:** If the target account exists only in the server's local SAM database, the server can validate the response locally against the account's stored credential material; no domain controller is required for that check.
+- **Domain account authentication:** The server commonly relies on a domain controller to validate the response. In the typical Netlogon pass-through path, the server sends the relevant NTLM logon information to a DC over the secure Netlogon channel. The DC looks up the account in Active Directory and validates the response using the account's secret material. The server itself does not need the user's plaintext password or domain hash.
+- **Other validation paths:** Domain-joined systems may also use cached domain credentials or receive a logon result through other mechanisms depending on the scenario. The precise path depends on whether the account is local or domain-based, whether the DC is reachable, and application/server configuration.
 - **Validation result:** The server receives a success or failure result and uses it to decide whether authentication succeeded.
 
 For domain authentication, the domain controller uses the domain account's secret material to validate the response. The domain controller does not need the plaintext password to perform this check.
@@ -548,4 +553,4 @@ The goal is to move from understanding the authentication process to understandi
 - [RFC 4120: The Kerberos Network Authentication Service (V5)](https://www.rfc-editor.org/rfc/rfc4120)
 - [Microsoft Open Specifications: NT LAN Manager (NTLM) Authentication Protocol](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-nlmp/)
 - [Microsoft Learn: Kerberos authentication overview](https://learn.microsoft.com/en-us/windows-server/security/kerberos/kerberos-authentication-overview)
-- [Microsoft Learn: Restrict NTLM authentication](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/jj852267\(v=ws.11\))
+- [Microsoft Learn: Restrict NTLM authentication](<https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/jj852267(v=ws.11)>)

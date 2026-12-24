@@ -56,6 +56,15 @@ Every Domain Controller stores its database in `%SystemRoot%\NTDS\NTDS.dit`, div
 
 **Global Catalog (GC):** DCs designated as Global Catalog servers hold a full copy of their own domain partition plus a **read-only, partial attribute set** of every other domain in the forest, enabling cross-domain searches on TCP `3268` (LDAPS `3269`).
 
+### Replication, Sites & Domain Controller Selection
+
+Each domain controller holds a writable replica of its domain naming context. Ordinary changes use **multi-master replication**: originating DCs stamp updates with update sequence numbers (USNs), and conflicts are resolved deterministically rather than by a central master. The Schema and Configuration partitions replicate forest-wide, while application partitions can have their own replication scope.
+
+- **Sites and subnets** map IP ranges to topology so clients and DCs prefer nearby services. Domain-joined clients use DNS `SRV`/site records and the DC Locator to find an available DC in their site, falling back to other sites when needed.
+- The **Knowledge Consistency Checker (KCC)** automatically builds the replication topology. Intra-site replication is frequent and notification-driven, while inter-site replication is scheduled and compressed over site links and bridgehead servers to respect WAN constraints.
+- **Read-Only Domain Controllers (RODCs)** hold a read-only replica and cache only allowed credentials for branch scenarios. They reduce some credential exposure but do not remove the need to secure Tier-0 administration and replication.
+- Why this matters defensively: access to directory replication is equivalent to reading domain secrets (`DCSync`), so replication rights and RPC connectivity to DCs are Tier-0 assets. Replication latency also affects how quickly password resets (such as `krbtgt`) and group changes converge across all DCs.
+
 ---
 
 ## FSMO Roles (Flexible Single Master Operations)
@@ -102,6 +111,29 @@ Understanding these mechanics directly explains why AD attack classes exist:
 - **ACL & Delegation Abuse:** Over-permissioned ACEs (`WriteDacl`, `ForceChangePassword`, `GenericWrite`) and unconstrained/constrained/resource-based delegation allow impersonation chains.
 - **Replication & Forgery:** Holding `DS-Replication-Get-Changes` + `DS-Replication-Get-Changes-All` permits **DCSync** (extracting the `krbtgt` hash to forge Golden Tickets).
 - **AD CS Misconfigurations:** Vulnerable certificate templates (ESC1–ESC13) allow domain users to request certificates authenticating as privileged accounts.
+
+### Directory Attributes That Drive Authentication
+
+Protocols do not decide access from a username alone; they consult directory state:
+
+- **Account and key state:** `sAMAccountName`/`UPN`, enabled/disabled flags, password/key material, and `msDS-SupportedEncryptionTypes` determine whether Kerberos or NTLM authentication succeeds and which encryption types the KDC may issue.
+- **Kerberos behavior flags:** `userAccountControl` bits such as `DONT_REQ_PREAUTH` (AS-REP roasting exposure), smartcard-required, or account-not-delegatable alter protocol flows. `servicePrincipalName` binds a service instance to an account whose long-term key encrypts service tickets.
+- **Delegation and credentials:** `msDS-AllowedToDelegateTo`, `TRUSTED_FOR_DELEGATION`, and `msDS-AllowedToActOnBehalfOfOtherIdentity` (RBCD) govern impersonation. `msDS-KeyCredentialLink` supports Windows Hello/PKINIT keys, and `altSecurityIdentities` can map certificates to accounts.
+- **Authorization data:** Object ACLs, group memberships, and GPO links decide what an authenticated token can read, change, or execute. LDAP and SMB enforce these ACLs at the resource, while the KDC issues tickets for any SPN without checking whether the caller may actually *use* the target service.
+
+This is why a single attribute change—an added SPN, a modified ACL, a new delegation entry—can completely alter the security impact of an otherwise valid domain account.
+
+---
+
+## Security Boundaries & Defensive Telemetry
+
+The **forest** is the primary AD DS security boundary: compromise of a domain's Tier-0 control—or abuse of parent/child trust keys, Enterprise Admins, Schema Admins, or forest-wide configuration—can affect every domain in the forest. A **domain** is an administrative and replication boundary, not a hard security boundary against a determined attacker who can escalate within the forest. **OUs** are delegation containers; delegating rights on an OU is useful only when the delegated permissions are tightly scoped and audited. External/forest trusts add reachability and must be evaluated with trust direction, transitivity, SID filtering, and selective authentication in mind.
+
+High-value defensive practices and telemetry include:
+
+- **Tiered administration and PAWs** so Tier-0 credentials are never used on user workstations; restrict who can log on to DCs and who holds replication, schema, and domain-admin rights.
+- **Directory auditing and forwarding:** logon events (`4624`/`4625`), Kerberos events (`4768` AS-REQ/TGT issuance, `4769` service tickets, `4771` pre-authentication failures), NTLM validation (`4776`), replication-right use (`4662` with replication GUIDs), directory changes (`5136`/`5137`), account/group changes (`4720`, `4728`, `4732`, `4756`), and share access (`5140`/`5145`). Event availability depends on audit policy and Windows version; baseline normal admin activity and correlate rather than alerting on single events in isolation.
+- **Reduce legacy exposure:** disable unnecessary LLMNR/NBT-NS/mDNS and NTLM where feasible, require LDAP/SMB signing and channel binding, protect privileged accounts (Protected Users, Credential Guard where applicable), and audit SPNs, delegation, AD CS templates, and ACLs regularly.
 
 ---
 

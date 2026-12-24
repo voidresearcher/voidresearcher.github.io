@@ -5,6 +5,8 @@ pubDate: 2026-08-27
 order: 7
 tags: ['windows-internals', 'reflective-dll-injection', 'meterpreter', 'dll-injection', 'malware-development']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 8
 mediumUrl: "https://medium.com/@nimeshnakum3/meterpreter-internals-how-reflective-dll-injection-actually-works-04157ce2045b"
 coverImage: "/images/meterpreter-internals/image-1.png"
 featured: true

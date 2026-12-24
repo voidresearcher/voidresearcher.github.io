@@ -5,6 +5,8 @@ pubDate: 2026-04-06
 order: 1
 tags: ['windows-internals', 'api', 'edr-evasion', 'malware']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 3
 mediumUrl: "https://medium.com/@nimeshnakum3/win32-api-vs-native-api-whats-the-difference-and-why-attackers-care-03eaf302ea44"
 featured: true
 ---
@@ -58,7 +60,7 @@ Below Win32 sits the Native API — a largely undocumented set of functions expo
 | `ReadFile()` | `NtReadFile()` | Build an I/O Request Packet (IRP) targeting a file object |
 | `RegOpenKeyExW()` | `NtOpenKey()` | Resolve a registry path via the Configuration Manager (CM) |
 
-*(Note: `ntdll.dll` also exports `Zw*` aliases pointing to the exact same stub address in user mode; inside kernel mode, `Zw*` re-enters the system service dispatcher with `PreviousMode = KernelMode`, bypassing user-mode pointer probing.)*
+*(Note: `ntdll.dll` also exports `Zw*` aliases that point to the exact same user-mode stub address as the corresponding `Nt*` routine. The distinction matters in kernel mode, where both prefixes reach the same native service routine: `Zw*` sets the effective `PreviousMode` to `KernelMode`, telling the routine to trust kernel-provided parameters, whereas `Nt*` checks the caller's actual `PreviousMode` and probes/captures parameters that originated in user mode.)*
 
 `Ntdll.dll` is loaded into every single Windows process without exception — SYSTEM processes, Session Manager, everything. There is no Windows process that runs without it.
 
@@ -70,12 +72,12 @@ Mechanism: The `SYSCALL` instruction inside `Ntdll.dll`
 
 This is where user mode ends and kernel mode begins.
 
-The Native API functions in `Ntdll.dll` are thin stubs — tiny pieces of assembly that load a number into the `EAX` register and execute the `SYSCALL` instruction. Here's what that looks like from a real Windows 10 binary:
+The Native API functions in `Ntdll.dll` are thin stubs — tiny pieces of assembly that load a system service number into `EAX` and execute the `SYSCALL` instruction. Here is a typical x64 stub (the SSN is illustrative; exact numbers are build-dependent):
 
 ```asm
 NtReadFile: 
   MOV R10, RCX     ; preserve first argument 
-  MOV EAX, 0x06    ; System Service Number for NtReadFile 
+  MOV EAX, 0x06    ; System Service Number (example — varies by Windows build)
   SYSCALL          ; CPU switches to Ring 0 — kernel mode begins 
   RET              ; when kernel returns, back to user mode
 ```
@@ -119,12 +121,12 @@ The kernel callback registration (`PsSetCreateThreadNotifyRoutine`, `PsSetCreate
 Tracing `CreateRemoteThread()` from a payload all the way through:
 
 ```text
-Your Payload 
- └─ Kernel32.dll!CreateRemoteThread()      [EDR Hook #1 — Win32 layer] 
-     └── Ntdll.dll!NtCreateThreadEx()      [EDR Hook #2 — Native API layer] 
-          └── MOV EAX, 0xBD (SSN) 
-              SYSCALL ──────────────────── Ring 3 ends 
-               └── Ntoskrnl.exe!NtCreateThreadEx()   [Kernel Callback fires] 
+Your Payload
+ └─ Kernel32.dll!CreateRemoteThread()      [EDR Hook #1 — Win32 layer]
+     └── Ntdll.dll!NtCreateThreadEx()      [EDR Hook #2 — Native API layer]
+          └── MOV EAX, 0xBD (example SSN, build-dependent)
+              SYSCALL ──────────────────── Ring 3 ends
+               └── Ntoskrnl.exe!NtCreateThreadEx()   [Kernel Callback fires]
                    └── Thread created      Ring 3 resumes
 ```
 
@@ -171,9 +173,9 @@ This means if you never call the hooked function in the hooked copy of `Ntdll.dl
 Skip `Ntdll.dll` entirely. Embed the SSN lookup and `SYSCALL` instruction directly in your payload. Since you never call through the hooked library, the hook is never triggered.
 
 ```asm
-; Your payload — no Ntdll.dll involved at all:
+; Your payload — no Ntdll.dll stub invoked:
 MOV R10, RCX
-MOV EAX, 0xBD ; NtCreateThreadEx SSN
+MOV EAX, 0xBD ; example NtCreateThreadEx SSN (resolve per build)
 SYSCALL
 ```
 
@@ -204,16 +206,16 @@ This is elegant, but similarly detectable — having two copies of `Ntdll.dll` m
 
 ## Bonus: Zw vs. Nt — Why the Prefix Matters
 
-You’ll often see Native API functions with two prefixes: `Nt` and `Zw`. From user mode, `NtCreateFile` and `ZwCreateFile` resolve to the same address in Ntdll.dll — they're functionally identical at that level.
+You’ll often see Native API functions with two prefixes: `Nt` and `Zw`. In user mode, `NtCreateFile` and `ZwCreateFile` resolve to the same stub address in `ntdll.dll` — they're functionally identical at that level.
 
-The difference appears inside the kernel:
+The difference appears inside the kernel, where both prefixes call the same native system service routine but with different assumptions about the caller's mode:
 
-| Prefix | Called From | Parameter Validation |
+| Prefix | Where It Is Used | Parameter Handling |
 |---|---|---|
-| `Nt` | User mode | Full validation — kernel doesn't trust caller |
-| `Zw` | Kernel mode (drivers) | Skipped — caller is already trusted |
+| `Nt` | User mode, or kernel mode handling requests that may come from user mode | The routine uses `PreviousMode` to decide whether parameters are user-originated; when they are, it probes and captures them rather than trusting raw pointers |
+| `Zw` | Typically kernel mode (drivers) | Sets the effective `PreviousMode` to `KernelMode` for the call, so the routine treats parameters as trusted kernel-mode values and does not probe them as user buffers |
 
-When a kernel driver calls `ZwCreateFile`, it bypasses the parameter validation checks that protect against malformed or malicious input from user-mode callers. This distinction has real security implications — particularly for driver-based attacks where trusted callers can skip checks that would otherwise block operations.
+When a kernel driver calls `ZwCreateFile`, it is telling the kernel that the caller is already in kernel mode and the arguments are kernel-validated. That is appropriate for kernel addresses, but dangerous if a driver passes an unchecked user-mode pointer into a `Zw` routine: the kernel will not apply the same user-buffer probing it would through the `Nt` path. The two prefixes are not a "skipped validation" switch that makes unsafe user input safe — they are a trust boundary about where the parameters came from. Many drivers use `Nt*` when touching user-supplied data and `Zw*` for purely kernel-originated calls for exactly this reason.
 
 ## Conclusion: Thinking Like an Attacker
 

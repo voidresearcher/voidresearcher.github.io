@@ -5,6 +5,8 @@ pubDate: 2026-04-12
 order: 2
 tags: ['windows-internals', 'processes', 'red-team', 'mimikatz']
 category: "Windows Internals"
+series: "Windows Internals"
+part: 2
 mediumUrl: "https://medium.com/@nimeshnakum3/most-people-who-run-mimikatz-dont-know-what-they-re-actually-targeting-0acb1fde857b"
 featured: false
 ---
