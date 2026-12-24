@@ -115,7 +115,7 @@ $krb5asrep$18$fsmith@EGOTISTICAL-BANK.LOCAL:...
 
 Always inspect the numeric encryption-type field right after `$krb5asrep$`:
 - **`$23$`** (RC4-HMAC) → use Hashcat mode **`-m 18200`**.
-- **`$18$`** (AES-256-CTS-HMAC-SHA1-96) → use Hashcat mode **`-m 32200`**. *(Note: older versions of Impacket or legacy labs forced `etype 23` RC4 downgrade when requesting AS-REP, whereas newer KDCs/Impacket may return `etype 18`.)*
+- **`$18$`** (AES-256-CTS-HMAC-SHA1-96) → use Hashcat mode **`-m 32200`** *(requires Hashcat post-v6.2.6; AES-128 `etype 17` uses **`-m 32100`**)*. *(Note: older versions of Impacket or legacy labs forced `etype 23` RC4 downgrade when requesting AS-REP, whereas newer KDCs/Impacket may return `etype 18`.)*
 
 ```bash
 # For etype 23 (RC4):

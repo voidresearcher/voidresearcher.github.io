@@ -93,7 +93,7 @@ jpeg, jpg, png, bmp, tiff, dcm, pdf, archives
 
 Python's `pickle` module is a stack-based virtual machine, **not** a passive data serialization format. During `pickle.load()`, opcodes such as `REDUCE` (`R`) invoke arbitrary callables returned by an object's `__reduce__()` method.
 
-In vulnerable versions of **`pdfminer.six`**, `CMapDB._load_data()` resolves custom font **`/Encoding` (CMap)** names extracted from a PDF directly against the filesystem, appends `.pickle.gz`, decompresses the file, and passes it to **`pickle.load()`**. When an attacker can both (a) upload a `.pickle.gz` file to a known path and (b) upload a PDF referencing that path inside a font `/Encoding` dictionary, PDF parsing executes arbitrary code immediately.
+In vulnerable versions of **`pdfminer.six`** (prior to `20251107`; companion bypass `CVE-2025-70559` fixed in `20251230`), `CMapDB._load_data()` resolves custom font **`/Encoding` (CMap)** names extracted from a PDF directly against the filesystem, appends `.pickle.gz`, reads the decompressed bytes, and passes them to **`pickle.loads()`**. When an attacker can both (a) upload a `.pickle.gz` file to a known path and (b) upload a PDF referencing that path inside a font `/Encoding` dictionary, PDF parsing executes arbitrary code immediately.
 
 Testing invalid uploads reveals an error message disclosing the **server's absolute upload path**. This provides the exact target path needed by the CMap reference.
 
@@ -158,7 +158,7 @@ Check `sudo` permissions as `developer`:
 sudo -l
 ```
 
-`developer` is permitted to run a **MONAI / PyTorch model training Python script** as `root`. Reading the script reveals that it automatically picks up and loads the newest `.pt` checkpoint from a **shared writable datastore directory** using **`torch.load()`** without enforcing `weights_only=True` (affected by **`CVE-2025-58756`**).
+`developer` is permitted to run a **MONAI / PyTorch model training Python script** as `root`. Reading the script reveals that it automatically picks up and loads the newest `.pt` checkpoint from a **shared writable datastore directory**. **`CVE-2025-58756`** specifically affects **MONAI (`<= 1.5.0`)** insecure checkpoint loading (such as `CheckpointLoader`) passing untrusted PyTorch `.pt`/`.pth` files into `torch.load()` without enforcing `weights_only=True`.
 
 ### Why `torch.load()` Equals Arbitrary Code Execution
 
