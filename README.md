@@ -6,7 +6,7 @@ Static security research blog and offensive tooling archive for **Nimesh Nakum**
 
 - **Technical Research Blog**: 13 long-form write-ups on Windows Internals, Reflective DLL Injection, BYOVD, Process Hollowing, LSASS, APC Injection, Kerberoasting/AS-REP Roasting, and Active Directory authentication with search, category filtering, reading progress, sticky Table of Contents, and copyable dual-theme code blocks.
 - **Offensive Security Playbook**: Complete 12-chapter sequential curriculum covering Reconnaissance, Service Attacks, Web Exploitation, Privilege Escalation, Credentials, Pivoting, Active Directory, EDR Evasion, and Red Team Ops.
-- **Labs & Walkthroughs**: 7 practical HTB/Active Directory lab walkthroughs paired with isolated VM/Docker lab topologies.
+- **Labs & Walkthroughs**: 6 practical HTB/Active Directory lab walkthroughs paired with isolated VM/Docker lab topologies.
 - **Interactive Blueprint Diagram Plates**: Drafting dot-grid canvas with sage-tinted box/arrow glyphs, `Copy` button, and full-screen Lightbox viewer (`Expand` / `Esc`) for ASCII diagrams, topologies, and technical figures.
 - **Offensive Tooling & Research Briefs**: Architectural dossiers for **SWATH**, **ReflexionX**, **Windows Kernel Internals Lab**, and the **WinTrace** research track.
 - **Dual Theme & Quick-Jump Search (`Ctrl+K`)**: Warm mineral-charcoal dark default + warm mineral-paper light mode, instant keyboard navigation across all content.
@@ -21,6 +21,8 @@ Static security research blog and offensive tooling archive for **Nimesh Nakum**
 │   ├── components/                # Reusable Astro UI components
 │   ├── content/
 │   │   ├── blog/                  # Technical write-ups (Markdown/MDX)
+│   │   ├── playbook/              # 12-chapter offensive security curriculum
+│   │   ├── labs/                  # 6 HTB / Active Directory walkthroughs
 │   │   ├── projects/              # Tool & lab architecture dossiers
 │   │   └── research/              # Research domain briefs
 │   ├── data/                      # Site metadata and lab topologies

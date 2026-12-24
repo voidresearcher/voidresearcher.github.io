@@ -63,6 +63,16 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 }
 
 <script>
+  // On small screens the TOC is a <details> disclosure; close it after jumping
+  // so the destination heading is visible instead of covered by the panel.
+  document.querySelectorAll<HTMLDetailsElement>('.toc-disclosure').forEach((details) => {
+    details.querySelectorAll('a[href^="#"]').forEach((link) => {
+      link.addEventListener('click', () => {
+        details.open = false;
+      });
+    });
+  });
+
   const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
   if (tocLinks.length > 0) {
     const headings = tocLinks
@@ -77,6 +87,11 @@ const filtered = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         link.classList.toggle('font-medium', isCurrent);
         link.classList.toggle('border-transparent', !isCurrent);
         link.classList.toggle('text-[var(--text-muted)]', !isCurrent);
+        if (isCurrent) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
       });
     };
 

@@ -68,34 +68,6 @@ const seriesEntries: SeriesEntry[] = seriesSiblings.map((item) => ({
   readingTime: estimateReadingTime(item.body ?? ''),
 }));
 
-if (post.data.series === 'Active Directory') {
-  seriesEntries.push(
-    {
-      part: 3,
-      title: 'Kerberos Delegation & Trust Abuse',
-      status: 'in-progress',
-    },
-    {
-      part: 4,
-      title: 'AD CS Escalation & ACL Abuse Notes',
-      status: 'classified',
-    }
-  );
-} else if (post.data.series === 'Windows Internals') {
-  seriesEntries.push(
-    {
-      part: 2,
-      title: 'Processes, PEB/EPROCESS & Handle Tables',
-      status: 'in-progress',
-    },
-    {
-      part: 3,
-      title: 'Kernel Callbacks & Driver IOCTL Surfaces',
-      status: 'classified',
-    }
-  );
-}
-
 const related = allPosts
   .filter((p) => p.id !== post.id)
   .map((p) => ({
