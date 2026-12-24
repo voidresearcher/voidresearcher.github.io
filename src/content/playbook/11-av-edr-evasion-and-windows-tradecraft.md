@@ -1,6 +1,6 @@
 ---
 title: "AV/EDR Architecture, Evasion & Windows Internals Tradecraft"
-description: "How modern AV and EDR engines detect offensive tooling across Ring 3 and Ring 0, paired with first-principles Windows internals tradecraft: syscalls, unhooking, AMSI/ETW, in-memory loading, process injection, and BYOVD."
+description: "First-principles guide to modern AV/EDR detection across Ring 3 and Ring 0: signature/heuristic/behavioral/ML layers, ntdll hooks, direct vs indirect syscalls, AMSI/ETW telemetry, reflective loading, hollowing, APC injection, BYOVD, OPSEC hygiene, and defensive priorities."
 chapter: 11
 phase: "Defense Evasion"
 difficulty: "advanced"
@@ -21,18 +21,18 @@ relatedLinks:
 
 ## Mental Model
 
-Modern Endpoint Detection and Response (EDR) products do not rely on simple file hashes. They operate as **multi-layer telemetry pipelines spanning user mode (Ring 3), kernel mode (Ring 0), and cloud behavioral analytics**. Effective red-team tradecraft—and resilient detection engineering—starts by understanding **every layer that observes your code**.
+Modern EDR platforms are **distributed telemetry pipelines spanning Ring 3 (user mode), Ring 0 (kernel mode), and cloud correlation analytics**. Static hash evasion alone rarely survives execution: durable offensive engineering—and effective detection engineering—starts by understanding **every layer that inspects a process**.
 
 ---
 
 ## 1. The Four Detection Layers
 
-| Detection Layer | How It Works | Strengths | Blind Spots / Trade-offs |
+| Layer | Underlying Mechanism | Strengths | Blind Spots / Trade-Offs |
 |---|---|---|---|
-| **Signature-Based** | Matches known hashes, byte sequences, and YARA patterns | Instant, near-zero false positives | Defeated by recompilation, encoding, encryption, or polymorphism |
-| **Heuristic / Static** | Evaluates suspicious imports (`VirtualAllocEx`), RWX sections, high entropy | Catches packed/obfuscated variants | Higher false-positive rate; defeated by benign padding & dynamic resolution |
-| **Behavioral / Runtime** | Tracks live API call chains, memory allocations, thread creation, registry/file ops | Detects novel tooling using known techniques | Requires deep Ring 3/0 sensors; noisy if poorly tuned |
-| **ML / Cloud Correlation** | Models process ancestry, telemetry graphs, and cross-host anomalies | Spots multi-stage adversary behavior | Depends on clean telemetry integrity and baseline data |
+| **Signature-Based** | File hashes, byte sequences, YARA rules | Fast, near-zero false positives | Defeated by recompilation, encryption, polymorphism |
+| **Heuristic / Static** | Suspicious imports (`VirtualAllocEx`), RWX sections, high entropy, unsigned PE | Flags packed/obfuscated variants | Higher false positives; bypassed with dynamic API resolution |
+| **Behavioral / Runtime** | API call chains, cross-process allocations, thread creation, registry/file ops | Detects custom tooling using known TTPs | Requires deep kernel/ETW sensors |
+| **Cloud / Graph Correlation** | Process ancestry, multi-host lateral movement, anomalous user behavior | Catches low-and-slow multi-stage intrusions | Depends on intact endpoint telemetry |
 
 ---
 
@@ -40,74 +40,85 @@ Modern Endpoint Detection and Response (EDR) products do not rely on simple file
 
 ```text
 User Mode (Ring 3)
- ├── AMSI (amsi.dll)           ──> Inspects PowerShell, .NET, JScript, VBA buffers before execution
+ ├── AMSI (amsi.dll)           ──> Scans PowerShell, .NET, JScript, VBA buffers before execution
  ├── ETW (ntdll!EtwEventWrite) ──> Streams runtime events (CLR loads, script blocks, network)
  └── Inline Hooks (ntdll.dll)  ──> Patches Nt* stubs (JMP to EDR DLL) before SYSCALL
 
           ────────────── Ring 3 / Ring 0 Boundary (SYSCALL) ──────────────
 
 Kernel Mode (Ring 0)
- ├── PsSetCreateProcessNotifyRoutineEx  ──> Process creation / command line / parent PID
+ ├── PsSetCreateProcessNotifyRoutineEx  ──> Process creation, command line, parent PID
  ├── PsSetCreateThreadNotifyRoutine     ──> Local & remote thread creation
  ├── PsSetLoadImageNotifyRoutine        ──> DLL / EXE / Driver loads
  ├── ObRegisterCallbacks                ──> Handle creation/duplication (e.g. protecting lsass.exe)
  ├── Minifilter Drivers (fltMC)         ──> Filesystem & registry I/O interception
- └── ETW-Ti (Threat Intelligence)       ──> Unpatchable kernel telemetry for memory injection
+ └── ETW-Ti (Threat Intelligence)       ──> PPL-protected kernel telemetry for memory injection
 ```
 
 ---
 
-## 3. Core Evasion Concepts & Trade-Offs
+## 3. Core Evasion Concepts & Architectural Trade-Offs
 
 ### A. User-Mode Hook Evasion (`ntdll.dll`)
 
-EDRs patch sensitive stubs inside `ntdll.dll` (e.g., `NtAllocateVirtualMemory`, `NtWriteVirtualMemory`, `NtCreateThreadEx`). Common research concepts to bypass Ring 3 hooks include:
+EDRs commonly patch the prologue of sensitive `ntdll.dll` stubs (`NtAllocateVirtualMemory`, `NtWriteVirtualMemory`, `NtCreateThreadEx`, `NtQueueApcThread`).
 
-- **Direct / Indirect Syscalls**: Resolving the System Service Number (SSN) directly (e.g., Hell's Gate / Halo's Gate) and jumping either to a custom `SYSCALL` instruction (direct—detectable via return-address call-stack inspection) or back to a legitimate `SYSCALL; RET` gadget inside `ntdll.dll` (indirect).
-- **Unhooking `.text`**: Mapping a clean copy of `ntdll.dll` from `\KnownDlls\ntdll.dll` or disk and overwriting the hooked `.text` section.
+- **Direct Syscalls:** Resolve the **System Service Number (SSN)** dynamically (Hell's Gate / Halo's Gate / Tartarus Gate) and execute `syscall` directly inside your own binary. *Trade-off:* modern EDRs flag kernel syscalls whose `RIP` return address does not reside inside `ntdll.dll`.
+- **Indirect Syscalls:** Resolve the SSN dynamically, load arguments, and **`jmp` to the real `syscall; ret` instruction inside `ntdll.dll`** so the kernel still sees an `ntdll.dll`-backed return address.
+- **`.text` Unhooking:** Map a clean copy of `ntdll.dll` from `\KnownDlls\ntdll.dll` or `C:\Windows\System32\ntdll.dll` and overwrite the hooked `.text` section. *Trade-off:* modifying `ntdll.dll` permissions (`RX → RW → RX`) is itself observable via memory-integrity telemetry.
 
-> **Important:** Bypassing Ring 3 `ntdll.dll` hooks **does not** blind kernel callbacks (`PsSet*`, `ObRegisterCallbacks`) or **ETW-Ti**. Defenders increasingly rely on kernel call-stack walking and ETW-Ti rather than user-mode hooks alone.
+```asm
+; Indirect syscall pattern (conceptual x64 stub)
+mov r10, rcx              ; Kernel syscall ABI expects arg1 in r10
+mov eax, dword ptr [ssn]  ; Dynamically resolved System Service Number
+jmp qword ptr [gadget]    ; Jump to legitimate "syscall; ret" inside ntdll.dll
+```
+
+> **Critical Reality:** Bypassing Ring 3 `ntdll.dll` hooks **does not** disable kernel callbacks (`PsSet*`, `ObRegisterCallbacks`) or **`ETW-Ti`**. Modern defenses increasingly rely on kernel call-stack walking rather than user-mode hooks alone.
 
 ### B. AMSI & ETW Telemetry
 
-- **AMSI (Antimalware Scan Interface)**: Inspects dynamic scripts and in-memory `.NET` assemblies (`Assembly.Load`). Offensive operators study execution-layer alternatives, obfuscation, or lab-based telemetry behavior; defenders pair AMSI with **Script Block Logging (Event ID 4104)** and **Constrained Language Mode**.
-- **ETW (Event Tracing for Windows)**: Emits high-fidelity process/CLR telemetry from user mode and kernel (`ETW-Ti`). Tampering with user-mode ETW creates detectable memory-integrity anomalies (`MEM_PRIVATE` or patched `.text` pages).
+- **AMSI (`amsi.dll`):** Scans script buffers (PowerShell, JScript, VBScript) and in-memory `.NET` assemblies (`Assembly.Load`). Defenders reinforce AMSI with **PowerShell Script Block Logging (Event ID `4104`)** and **Constrained Language Mode (CLM)**.
+- **ETW (`Event Tracing for Windows`):** Emits structured telemetry across user mode (`EtwEventWrite`) and kernel (`Microsoft-Windows-Threat-Intelligence` / `ETW-Ti`, restricted to PPL-protected consumers).
 
-### C. In-Memory Execution & Process Injection
-
-Every injection technique leaves structural memory invariants. Compare the core primitives documented across this site's deep-dive articles:
+### C. In-Memory Execution & Injection Comparison
 
 | Technique | Core Mechanism | Key Detection Artifact |
 |---|---|---|
-| **Reflective DLL Injection** | Self-bootstrapping `ReflectiveLoader` maps PE in memory without `LoadLibrary` | Executable `MEM_PRIVATE` region missing from `PEB->Ldr` ([deep dive](/blog/meterpreter-internals/)) |
-| **Process Hollowing** | Spawns `CREATE_SUSPENDED` host, unmaps image via `NtUnmapViewOfSection`, replaces payload | `MEM_IMAGE` → `MEM_PRIVATE` VAD transition & header mismatch ([deep dive](/blog/process-hollowing/)) |
-| **APC Injection** | Queues payload onto existing alertable thread (`QueueUserAPC` / Early Bird) | Cross-process `WriteProcessMemory` + unbacked execution pointer ([deep dive](/blog/apc-injection/)) |
-| **DLL Hijacking / Side-Loading** | Abuses Windows DLL search order on trusted signed binaries | Unsigned DLL loaded from user-writable path by signed host ([deep dive](/blog/dll-hijacking/)) |
+| **Reflective DLL Injection** | Self-bootstrapping `ReflectiveLoader` maps PE in memory without `LoadLibrary` | Executable `MEM_PRIVATE` region absent from `PEB->Ldr` ([deep dive](/blog/meterpreter-internals/)) |
+| **Process Hollowing** | Spawns `CREATE_SUSPENDED` host, unmaps image via `NtUnmapViewOfSection`, replaces payload | `MEM_IMAGE → MEM_PRIVATE` VAD transition ([deep dive](/blog/process-hollowing/)) |
+| **APC Injection** | Queues callback onto existing alertable thread (`QueueUserAPC` / Early Bird / `QueueUserAPC2`) | Cross-process `WriteProcessMemory` + unbacked `KiUserApcDispatcher` stack ([deep dive](/blog/apc-injection/)) |
+| **DLL Hijacking / Side-Loading** | Exploits Windows DLL search order on trusted signed executables | Unsigned DLL loaded from writable path by signed host ([deep dive](/blog/dll-hijacking/)) |
 
 ### D. Kernel-Level Blinding (BYOVD)
 
-Bring Your Own Vulnerable Driver (BYOVD) exploits **legitimate, Microsoft-signed third-party kernel drivers** with exposed dangerous IOCTLs to gain arbitrary Ring 0 read/write—allowing attackers to terminate PPL-protected EDR processes or unregister kernel notify callbacks. Explore the mechanics and lab telemetry in [BYOVD Explained](/blog/byovd-explained/) and [Windows Kernel Internals Lab](/projects/windows-kernel-internals-lab/).
+Bring Your Own Vulnerable Driver (BYOVD) abuses **legitimate, signed third-party kernel drivers** with unsafe IOCTL handlers to gain arbitrary Ring 0 read/write—allowing attackers to strip `_EPROCESS.Protection` (PPL) or clear kernel notify callback arrays. See [BYOVD Explained](/blog/byovd-explained/) and [Windows Kernel Internals Lab](/projects/windows-kernel-internals-lab/).
 
 ---
 
-## 4. Payload Engineering OPSEC Checklist
+## 4. Payload Engineering OPSEC & Verification
 
-1. **Entropy & Static Hygiene**: Avoid raw XOR blobs with entropy > 7.2 or known framework strings/PDB paths.
-2. **Process Ancestry**: Match spawned child processes to realistic parents (e.g., avoid `word.exe -> cmd.exe` or `spoolsv.exe -> powershell.exe`).
-3. **Sleep & Memory Masking**: During C2 beacons, encrypt sleep-state memory and avoid leaving static `RWX` regions (`PAGE_EXECUTE_READWRITE`). Use `RW -> RX` transitions (`VirtualProtect`).
-4. **Call-Stack Integrity**: Modern EDRs walk thread call stacks back to `ntdll` / `kernel32` — unbacked return addresses trigger high-confidence alerts.
+```cmd
+# Verify loaded minifilter drivers in an isolated lab VM
+fltmc
+
+# Check HVCI / VBS / Credential Guard status via PowerShell
+Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard
+```
+
+1. **Entropy & static hygiene:** Avoid raw encrypted blobs with entropy > `7.2`, default framework strings, and leaked PDB paths.
+2. **Process ancestry:** Match child processes to realistic parents (avoid `winword.exe → cmd.exe` or `spoolsv.exe → powershell.exe`).
+3. **Memory protection discipline:** Avoid leaving static `RWX` (`PAGE_EXECUTE_READWRITE`) pages; transition cleanly `RW → RX` and encrypt heap/beacon memory while sleeping.
+4. **Call-stack integrity:** Ensure syscall transitions originate from valid, signed module frames.
 
 ---
 
-## 5. Defensive Detection Priorities
+## 5. Defensive Priorities & References
 
-- Deploy **Microsoft Vulnerable Driver Blocklist** & **HVCI (Memory Integrity)** to blunt BYOVD.
-- Monitor **Sysmon Event ID 7** (Image Load), **Event ID 8** (CreateRemoteThread), **Event ID 10** (ProcessAccess), and **Event ID 1** (ProcessCreate ancestry).
-- Audit **Event ID 7045** for unexpected kernel driver registrations (`sc create ... type= kernel`).
-- Prioritize **structural memory invariants** (unbacked RX memory, VAD mismatches, missing `PEB->Ldr` entries) over brittle static signatures.
+- Enable **Microsoft Vulnerable Driver Blocklist** and **HVCI (Memory Integrity)** to blunt BYOVD.
+- Collect **Sysmon Events `1, 6, 7, 8, 10, 11, 13`** alongside **PowerShell Script Block Logging (`4104`)** and **Windows `7045`**.
+- Prioritize **structural memory invariants** (`MEM_PRIVATE` executable pages, VAD mismatches, unbacked return addresses) over brittle static signatures.
 
----
-
-## Next Step
-
-Bring the entire offensive lifecycle together in **Chapter 12: Red Team Tradecraft, Persistence, C2 Operations & Hardening**.
+- Microsoft Learn — [Antimalware Scan Interface (AMSI)](https://learn.microsoft.com/en-us/windows/win32/amsi/antimalware-scan-interface-portal)
+- Microsoft Learn — [Hypervisor-Protected Code Integrity (HVCI)](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement)
+- MITRE ATT&CK — [T1055: Process Injection](https://attack.mitre.org/techniques/T1055/) & [T1562.001: Impair Defenses](https://attack.mitre.org/techniques/T1562/001/)

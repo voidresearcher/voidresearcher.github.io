@@ -40,8 +40,21 @@ Last updated: 2026-12-24
 | `win32-api-vs-native-api.md` | PUBLISHABLE | Batch 2A: Indirect syscalls / call-stack walking note & refs |
 | `windows-internals-introduction.md` | PUBLISHABLE | Batch 1: Rings/VTLs, `EPROCESS`/`PEB`, Object Manager, `syscall`/SSDT, refs |
 
-### Offensive Security Playbook (`src/content/playbook/`)
-12 chapters currently `519–1,017` words each (all concise cheat-sheet depth, 0 formal References sections). Target: deepen each chapter's internal mechanics, argument explanations, failure modes, and detection/hardening notes across Batches 3–5.
+### Offensive Security Playbook (`src/content/playbook/`) — All 12 Chapters Upgraded
+| Chapter | Status | Key Additions |
+|---|---|---|
+| `01-reconnaissance-and-enumeration.md` | PUBLISHABLE | Batch 3A: CT/Amass/dnsx/httpx pipeline, TCP/UDP scan-state internals, RustScan, feroxbuster/arjun, refs |
+| `02-service-and-protocol-attacks.md` | PUBLISHABLE | Batch 3A: SMB signing/GPP internals, `nxc`/`enum4linux-ng`/SNMP/IMAP/WinRM/SQL/NFS full syntax, refs |
+| `03-web-application-exploitation.md` | PUBLISHABLE | Batch 3A: Parser context mental model, full SQLi/XSS/CSP/CMDi/LFI/SSRF/SSTI/upload/JWT/IDOR syntax, refs |
+| `04-initial-access-and-file-transfers.md` | PUBLISHABLE | Batch 3A: PTY internals, `rlwrap`/`socat`, HTTP/HTTPS/SMB/Bash `/dev/tcp`/LOLBins/OpenSSL syntax, refs |
+| `05-windows-privilege-escalation.md` | PUBLISHABLE | Batch 3B: Token privilege mechanics, `WinPEAS`/`SharpUp`/`Seatbelt`/`wes.py`, Potato/groups/services/UAC, refs |
+| `06-linux-privilege-escalation.md` | PUBLISHABLE | Batch 3B: `LinPEAS`/`pspy64`, `LD_PRELOAD`/GTFOBins/SUID/PATH/caps/tar wildcard/Docker escapes, refs |
+| `07-credential-harvesting-and-cracking.md` | PUBLISHABLE | Batch 3B: `SAM`/`SECURITY`/`NTDS`/`DCSync`/`LSASS`/`DPAPI`/`SharpChrome`/`Snaffler`/Hashcat/John, refs |
+| `08-lateral-movement-and-pivoting.md` | PUBLISHABLE | Batch 3B: PtH/PtT/PKINIT, `psexec`/`smbexec`/`wmiexec`/`atexec`, SSH/`ligolo-ng`/`chisel`/`netsh`/`socat`, refs |
+| `09-active-directory-architecture-and-enumeration.md` | PUBLISHABLE | Batch 3C: Forest/Domain boundaries, protocol map, `nxc`/`ldapsearch`/`kerbrute`/`bloodhound-python`/`SharpHound`, refs |
+| `10-active-directory-attacks-and-abuse.md` | PUBLISHABLE | Batch 3C: `Responder`/`ntlmrelayx`, spraying, `bloodyAD`/`pywhisker`, RBCD chain, AD CS ESC1/4/8, `DCSync`, refs |
+| `11-av-edr-evasion-and-windows-tradecraft.md` | PUBLISHABLE | Batch 3C: Ring 3/0 sensors, indirect syscall asm stub, AMSI/ETW-Ti, injection matrix, `fltmc`/HVCI checks, refs |
+| `12-red-team-persistence-c2-and-opsec.md` | PUBLISHABLE | Batch 3C: Host & AD persistence commands (`schtasks`/`reg`/`sc`/Golden/Silver/Ticketer), C2 redirectors, hardening, refs |
 
 ### Labs (`src/content/labs/`)
 - `devhub.md` (3,244 words) — NEEDS MINOR REVISION (add summary & defensive lessons)

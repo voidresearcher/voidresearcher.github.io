@@ -1,6 +1,6 @@
 ---
 title: "Active Directory Architecture, Protocols & Enumeration"
-description: "Foundational Active Directory knowledge base: forests, domains, trusts, OUs, GPOs, LDAP, Kerberos, NTLM, users/groups, ACLs, password policies, and modern credentialed/uncredentialed enumeration."
+description: "First-principles Active Directory knowledge base: partitions, trusts, FSMO roles, GPOs, LDAP/Kerberos/NTLM/SMB port map, complete uncredentialed & credentialed enumeration syntax (nxc, kerbrute, BloodHound, SharpHound, PowerView, ldapsearch), ACL edge reference, and authoritative citations."
 chapter: 9
 phase: "Active Directory"
 difficulty: "intermediate"
@@ -15,120 +15,128 @@ relatedLinks:
 
 ## Mental Model
 
-Active Directory Domain Services (AD DS) is a **centralized identity database (LDAP)** paired with a **ticket/hash authentication authority (Kerberos & NTLM)**, a **configuration engine (GPOs)**, and a **permission graph (ACLs/ACEs)**. Because every enterprise object connects through permissions and group memberships, **AD compromise is almost always a graph-traversal problem**.
+Active Directory Domain Services (AD DS) combines a **replicated hierarchical database (`NTDS.dit`, queried via LDAP)**, an **authentication authority (Kerberos & NTLM)**, a **centralized policy engine (GPOs over SMB/LDAP)**, and a **permission graph (DACLs/ACEs)**. Because identities, groups, sessions, computers, and ACLs interconnect as a directed graph, **Active Directory compromise is fundamentally a graph-traversal problem**.
 
 ```text
-Forest (Root Boundary)
- ├── Domain A (corp.local) ──[ Two-Way Trust ]──> Domain B (dev.corp.local)
- │    ├── OU: Domain Controllers (DC01$, NTDS.dit, KDC)
+Forest (True Microsoft Security Boundary)
+ ├── Domain A (corp.local) ──[ Two-Way Transitive Trust ]──> Domain B (dev.corp.local)
+ │    ├── OU: Domain Controllers (DC01$, NTDS.dit, KDC, DNS)
  │    ├── OU: Servers (File, SQL, AD CS)
  │    └── OU: Workstations (Users, Groups, Local Admins)
- └── External / Cross-Forest Trust ──> Partner Forest
+ └── External / Cross-Forest Trust ──> Partner Forest (SID Filtering usually enabled)
 ```
 
 ---
 
 ## 1. Core Building Blocks & Security Boundaries
 
-| Concept | Role | Security Significance |
+| Component | Internal Role | Security Significance |
 |---|---|---|
-| **Domain** | Logical directory unit sharing database (`NTDS.dit`) | Administrative unit (not a hard security boundary inside a forest!) |
-| **Forest** | Collection of domains sharing a Schema & Global Catalog | **True Microsoft security boundary** |
-| **Domain Controller (DC)** | Hosts AD DS, KDC, DNS, LDAP, SYSVOL | Tier-0 crown jewel; compromise = full domain compromise |
-| **OU (Organizational Unit)** | Container for users, computers, and nested containers | Targets for GPO linking & delegated helpdesk rights |
-| **GPO (Group Policy Object)** | Centralized configuration pushed to OUs (Computer/User) | Writable GPOs = instant code execution on all linked hosts |
-| **User & Computer Accounts** | Identities with SIDs (`S-1-5-21-...-RID`), hashes, and SPNs | Computer accounts (`WS01$`) are valid domain identities! |
-| **Groups** | Role collections granting privileges & ACLs | Nested memberships frequently expose unintended admin paths |
-| **ACL / ACE** | Discretionary Access Control Lists on AD objects | `GenericAll`, `WriteDacl`, `WriteOwner`, `ForceChangePassword` enable escalation |
+| **Domain** | Logical directory unit (`DC=corp,DC=local`) sharing `NTDS.dit` | **Administrative boundary** — not a hard security boundary inside a forest |
+| **Forest** | Collection of domains sharing Schema & Configuration partitions | **True Microsoft security boundary** |
+| **Domain Controller (DC)** | Hosts AD DS, KDC, DNS, LDAP, `SYSVOL` | Tier-0 crown jewel; DC compromise = full domain compromise |
+| **OU (Organizational Unit)** | Container for users, computers, and nested OUs | Used for delegated helpdesk permissions & GPO linking |
+| **GPO (Group Policy Object)** | Centralized config stored in `SYSVOL` + AD `groupPolicyContainer` | Writable GPOs give immediate code execution on all linked hosts |
+| **Security Principals** | Users, computers (`WS01$`), groups, gMSAs with SIDs (`S-1-5-21-...-RID`) | Computer accounts are valid authenticated domain users! |
+| **ACL / ACE** | Discretionary Access Control Lists attached to AD objects | `GenericAll`, `WriteDacl`, `WriteOwner`, `ForceChangePassword` enable escalation |
 
 ---
 
-## 2. Core AD Protocols & Ports
+## 2. AD Protocol & Port Map
 
 | Port | Protocol | Purpose |
 |---|---|---|
-| `53` TCP/UDP | **DNS** | Locate DCs via SRV records (`_kerberos._tcp`, `_ldap._tcp`) |
-| `88` TCP/UDP | **Kerberos** | Primary ticket-based authentication (TGT / TGS / PAC) |
-| `135` TCP | **MSRPC** | Endpoint Mapper (RPC service discovery) |
-| `389` / `636` | **LDAP / LDAPS** | Query & modify directory objects (`sAMAccountName`, `memberOf`, SPNs, ACLs) |
-| `3268` / `3269` | **Global Catalog** | Forest-wide partial attribute queries |
-| `445` TCP | **SMB** | `SYSVOL`/`NETLOGON`, GPO retrieval, remote admin |
-| `5985` / `5986` | **WinRM** | PowerShell Remoting |
+| **`53` TCP/UDP** | **DNS** | Locate DCs & services via `SRV` records (`_kerberos._tcp`, `_ldap._tcp.dc._msdcs`) |
+| **`88` TCP/UDP** | **Kerberos** | Primary ticket-based authentication (`AS-REQ/REP`, `TGS-REQ/REP`, `PAC`) |
+| **`135` TCP** | **MSRPC** | Endpoint Mapper (dynamic RPC service discovery) |
+| **`389` / `636`** | **LDAP / LDAPS** | Query & modify directory objects (`sAMAccountName`, `memberOf`, SPNs, DACLs) |
+| **`3268` / `3269`** | **Global Catalog** | Forest-wide partial attribute queries |
+| **`445` TCP** | **SMB** | `SYSVOL`/`NETLOGON`, GPO retrieval, named pipes, remote administration |
+| **`5985` / `5986`** | **WinRM** | WS-Management PowerShell Remoting |
 
-> For the complete message-by-message breakdown of **Kerberos (`AS-REQ/REP`, `TGS-REQ/REP`, `AP-REQ`, `PAC`)** and **NTLM challenge-response**, read [Active Directory Under the Hood](/blog/active-directory-domain-authentication/).
+> For the complete message-by-message protocol breakdown (`AS-REQ/REP`, `TGS-REQ/REP`, `AP-REQ`, `PAC`, and NTLM challenge-response), read [Active Directory Under the Hood](/blog/active-directory-domain-authentication/).
 
 ---
 
 ## 3. Uncredentialed Enumeration (Zero Credentials)
 
-Before spraying or guessing, extract usernames, password policies, and open misconfigurations:
+Before running any password spray, extract signing status, password policies, anonymous binds, and valid usernames without locking accounts:
 
 ```bash
-# 1. Domain discovery & SMB signing check
+# 1. Domain discovery, OS build, hostname & SMB signing check
 nxc smb <DC_IP>
 
-# 2. Check anonymous/guest SMB & LDAP binds
+# 2. Anonymous & Guest SMB/LDAP bind checks
 nxc smb <DC_IP> -u '' -p '' --shares --users --pass-pol
+nxc smb <DC_IP> -u 'guest' -p '' --shares --rid-brute 5000
 nxc ldap <DC_IP> -u '' -p '' --users
+ldapsearch -x -H ldap://<DC_IP> -b "DC=corp,DC=local" "(objectClass=user)" sAMAccountName
 
-# 3. Validate username list via Kerberos (fast, does NOT lock out accounts!)
-kerbrute userenum --dc <DC_IP> -d corp.local users.txt
+# 3. Validate username list via Kerberos (fast, does NOT trigger failed-logon lockouts!)
+kerbrute userenum --dc <DC_IP> -d corp.local /usr/share/seclists/Usernames/xato-net-10-million-usernames.txt
 
-# 4. Check for accounts without Kerberos pre-authentication (AS-REP Roasting)
-impacket-GetNPUsers corp.local/ -dc-ip <DC_IP> -usersfile users.txt -format hashcat
+# 4. Unauthenticated AS-REP Roasting check (accounts with DONT_REQ_PREAUTH)
+impacket-GetNPUsers corp.local/ -dc-ip <DC_IP> -usersfile valid_users.txt -format hashcat -outputfile asrep.hashes
 ```
 
 ---
 
 ## 4. Credentialed Enumeration (Linux & Windows)
 
-Once you hold **any** valid domain user credential (even low-privilege), immediately map the entire domain graph.
+Once you hold **any** valid domain credential (even a low-privileged user or computer account `$`), map the entire domain attack graph:
 
-### From Linux
+### From Linux (`NetExec`, `bloodhound-python`, `ldapdomaindump`)
 
 ```bash
-# Password policy (MUST check before any spraying!)
+# Password & lockout policy (ALWAYS check BEFORE spraying!)
 nxc smb <DC_IP> -u '<USER>' -p '<PASS>' --pass-pol
 
-# Enumerate users, groups, shares, descriptions (often contain passwords!)
+# Users, descriptions (often contain plaintext passwords!), groups, computers, delegation
 nxc ldap <DC_IP> -u '<USER>' -p '<PASS>' --users
 nxc ldap <DC_IP> -u '<USER>' -p '<PASS>' --groups
 nxc ldap <DC_IP> -u '<USER>' -p '<PASS>' --trusted-for-delegation
+nxc ldap <DC_IP> -u '<USER>' -p '<PASS>' --gmsa
 nxc smb <DC_IP> -u '<USER>' -p '<PASS>' --shares
 
-# Collect full attack graph for BloodHound
+# Collect complete BloodHound attack graph (requires DNS pointing to DC via -ns)
 bloodhound-python -d corp.local -u '<USER>' -p '<PASS>' -ns <DC_IP> -c All --zip
+
+# Generate HTML/JSON AD snapshot with ldapdomaindump
+ldapdomaindump -u 'CORP\<USER>' -p '<PASS>' <DC_IP> -o ./ldd_out
 ```
 
-### From Windows (PowerView / SharpHound)
+### From Windows (`SharpHound`, `PowerView`, native `nltest`/`ActiveDirectory`)
 
 ```powershell
 # BloodHound collection (SharpHound)
 .\SharpHound.exe -c All --domain corp.local --zipfilename bh.zip
 
 # PowerView targeted queries
-Get-DomainUser -SPN | Select-Object samaccountname, serviceprincipalname
+Get-DomainUser -SPN | Select-Object samaccountname, serviceprincipalname, memberof
 Get-DomainUser -PreauthNotRequired | Select-Object samaccountname
 Get-DomainComputer -Unconstrained | Select-Object dnshostname
 Get-DomainTrust
 Get-DomainGPO -Properties displayname, gpcfilesyspath
+
+# Built-in Windows queries (zero offensive tools needed)
+nltest /domain_trusts /all_trusts
+net group "Domain Admins" /domain
+net accounts /domain
 ```
 
 ---
 
-## 5. Reading ACLs & Attack Paths in BloodHound
+## 5. High-Priority BloodHound ACL Edges
 
-High-priority BloodHound edges to filter first:
-
-| Edge / Right | What It Lets You Do |
+| Edge / Right | Abuse Capability |
 |---|---|
-| **`GenericAll` / `FullControl`** | Reset password, add to group, add SPN (targeted Kerberoast), write script |
-| **`GenericWrite`** | Modify user/computer attributes (set SPN or Shadow Credentials `msDS-KeyCredentialLink`) |
-| **`WriteDacl`** | Grant yourself `GenericAll` or `DCSync` rights on the target object |
-| **`WriteOwner`** | Take ownership of the object, then grant yourself `WriteDacl` -> `GenericAll` |
-| **`ForceChangePassword`** | Reset a target user's password without knowing their current password |
-| **`AddMember` / `AddSelf`** | Add your controlled principal directly to a privileged group |
-| **`GetChanges` + `GetChangesAll`** | Perform **DCSync** (replicate password hashes from the DC!) |
+| **`GenericAll` / `FullControl`** | Full rights: reset password, add to group, add SPN, write Shadow Credentials |
+| **`GenericWrite`** | Modify attributes: targeted Kerberoast (`servicePrincipalName`) or Shadow Credentials (`msDS-KeyCredentialLink`) |
+| **`WriteDacl`** | Edit object DACL to grant yourself `GenericAll` or `DCSync` rights |
+| **`WriteOwner`** | Change owner to yourself, then grant `WriteDacl` → `GenericAll` |
+| **`ForceChangePassword`** | Reset a user's password without knowing the old password |
+| **`AddMember` / `AddSelf`** | Add controlled principal directly into a privileged group |
+| **`GetChanges` + `GetChangesAll`** | Perform **`DCSync`** (replicate all password hashes from the DC) |
 
 ---
 
@@ -136,16 +144,18 @@ High-priority BloodHound edges to filter first:
 
 | Tool | Primary Purpose | Platform |
 |---|---|---|
-| **NetExec (`nxc`)** | SMB/LDAP/WinRM/MSSQL enum, spraying, shares, GPO/LAPS checks | Linux |
+| **NetExec (`nxc`)** | SMB/LDAP/WinRM/MSSQL enum, spraying, shares, GPO/LAPS/ADCS | Linux |
 | **BloodHound / SharpHound** | Attack-path graph visualization (ACLs, sessions, trusts, GPOs) | Both |
-| **Impacket** | `GetUserSPNs`, `GetNPUsers`, `secretsdump`, `ntlmrelayx`, `psexec`/`wmiexec` | Linux |
-| **Rubeus** | Kerberos tickets, Kerberoasting, AS-REP, delegation, S4U | Windows |
-| **bloodyAD** | Fast ACL/attribute/password manipulation from Linux | Linux |
-| **Certipy** | AD CS certificate template enumeration & ESC1–ESC8 abuse | Linux |
+| **Impacket** | `GetUserSPNs`, `GetNPUsers`, `secretsdump`, `ntlmrelayx`, `getST`, `addcomputer` | Linux |
+| **Rubeus** | Kerberos tickets, roasting, delegation, `S4U`, `PTT`, `monitor` | Windows |
+| **bloodyAD** | Fast ACL, group, password, and attribute manipulation | Linux |
+| **Certipy (`certipy-ad`)** | AD CS certificate template enumeration & ESC1–ESC13 abuse | Linux |
 | **Responder / Inveigh** | LLMNR / NBT-NS / mDNS poisoning & Net-NTLMv2 capture | Linux / Win |
 
 ---
 
-## Next Step
+## References
 
-Now that you can read AD architecture and map attack paths, proceed to **Chapter 10: Active Directory Attacks: Poisoning, ACLs, Trusts & DCSync**.
+- Microsoft Learn — [Active Directory Domain Services Overview](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/active-directory-domain-services-overview)
+- BloodHound Documentation — [BloodHound Community Edition Docs](https://bloodhound.specterops.io/)
+- MITRE ATT&CK — [T1087.002: Domain Account Discovery](https://attack.mitre.org/techniques/T1087/002/) & [T1069.002: Domain Groups](https://attack.mitre.org/techniques/T1069/002/)

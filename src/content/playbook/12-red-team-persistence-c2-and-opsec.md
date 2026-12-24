@@ -1,6 +1,6 @@
 ---
 title: "Red Team Tradecraft: Persistence, C2 Operations & Hardening"
-description: "End-to-end red-team operations manual: host and Active Directory persistence (Golden/Silver tickets, GPOs, services), C2 infrastructure & OPSEC, engagement lifecycle, reporting, and defensive hardening."
+description: "End-to-end red-team operations manual: host and AD persistence syntax (Golden/Silver Tickets, schtasks, registry, services, WMI, cron/systemd), C2 redirector architecture & OPSEC, tiered AD hardening, engagement lifecycle, and authoritative references."
 chapter: 12
 phase: "Red Team Operations"
 difficulty: "advanced"
@@ -15,93 +15,103 @@ relatedLinks:
 
 ## The End-to-End Red Team Kill Chain
 
-Red teaming is **not** a checklist of CVEs. It is goal-oriented adversary emulation measuring how well **people, processes, and detections** withstand a realistic, stealthy intrusion from initial recon to objective completion.
+Red teaming is **goal-oriented adversary emulation**—measuring how well **people, telemetry, processes, and architectural controls** withstand a realistic intrusion from external recon through objective completion and incident response.
 
 ```text
 1. Scope & RoE  ──>  2. Recon & OSINT  ──>  3. Initial Access  ──>  4. Host Triage & PrivEsc
                                                                             │
-8. Reporting & Remediation  <──  7. Objectives & Exfil  <──  6. AD Dominance & Persistence  <──  5. Creds & Pivoting
+8. Reporting & Cleanup  <──  7. Objectives  <──  6. AD Dominance & Persistence  <──  5. Creds & Pivoting
 ```
 
 ---
 
 ## 1. Host & Active Directory Persistence Mechanisms
 
-Persistence ensures durable access across reboots, password changes, and defensive cleanups. **Document every persistence artifact** so nothing is left behind after an authorized engagement.
+Persistence preserves access across reboots, password resets, and routine cleanup. **Record every artifact created** so authorized teardown removes 100% of operator modifications.
 
 ### Host-Level Persistence (Windows & Linux)
 
-| Platform | Mechanism | Operational Notes |
-|---|---|---|
-| **Windows** | Scheduled Tasks (`schtasks`) | Common and blends with IT tooling; logged via Event ID `4698` |
-| **Windows** | Registry Run Keys (`HKCU\...\Run`) | Survives user logon without admin; heavily monitored (Sysmon `13`) |
-| **Windows** | Windows Services (`sc create`) | Runs as `SYSTEM` at boot; generates Event ID `7045` |
-| **Windows** | WMI Event Subscriptions | Fileless persistence using `__EventFilter` + `CommandLineEventConsumer` |
-| **Windows** | DLL Search-Order Hijacking | Quiet execution when a legitimate app launches |
-| **Linux** | Cron jobs / `systemd` timers | Standard persistence; monitor `/etc/cron*` & `~/.config/systemd` |
-| **Linux** | SSH `authorized_keys` | Clean interactive access; remove key during teardown |
+| Platform | Mechanism | Event / Telemetry | Example Command |
+|---|---|---|---|
+| **Windows** | Scheduled Task | Windows `4698` / Sysmon `1` | `schtasks /create /tn "HealthSync" /tr "C:\Temp\agent.exe" /sc onlogon /rl highest` |
+| **Windows** | Registry Run Key | Sysmon `13` (RegistryEvent) | `reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Sync /d "C:\Temp\agent.exe" /f` |
+| **Windows** | Windows Service | System `7045` / Security `4697` | `sc create SyncSvc binPath= "C:\Temp\agent.exe" start= auto` |
+| **Windows** | WMI Event Subscription | Sysmon `19`, `20`, `21` | Fileless `__EventFilter` + `CommandLineEventConsumer` bound via `__FilterToConsumerBinding` |
+| **Windows** | DLL Search-Order Hijack | Sysmon `7` (ImageLoad) | Unsigned proxy DLL dropped beside signed executable |
+| **Linux** | Cron / `systemd` timer | `auditd` / `/var/log/cron` | `(crontab -l 2>/dev/null; echo "@reboot /tmp/agent") \| crontab -` |
+| **Linux** | SSH `authorized_keys` | `/var/log/auth.log` | `echo "<PUBKEY>" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys` |
 
-### Active Directory Persistence (Domain-Level)
+### Active Directory Domain Persistence
 
-- **Golden Ticket**: Forged Kerberos **TGT** encrypted with the compromised **`krbtgt`** AES-256 or RC4 hash. Grants impersonation of any domain user (including `Domain Admins`) until `krbtgt` is **rotated twice**.
-  ```cmd
-  # Mimikatz (lab only) — prefer AES256 to avoid noisy RC4 (0x17) alerts
-  kerberos::golden /user:Administrator /domain:corp.local /sid:<DOMAIN_SID> /aes256:<KRBTGT_AES256> /ptt
-  ```
-- **Silver Ticket**: Forged Kerberos **TGS** encrypted with a target service account's hash (e.g., `CIFS`, `HTTP`, `MSSQL`). Never touches the KDC—making it harder to detect centrally.
-- **Skeleton Key**: In-memory patch to `lsass.exe` on a DC allowing a master password alongside real passwords (cleared on reboot; heavily alerted by PPL/Credential Guard).
-- **ACL / AdminSDHolder Backdoor**: Adding a controlled low-priv account to `AdminSDHolder` causes `SDProp` to re-apply full privileges to protected groups hourly.
-- **GPO Persistence**: Deploying an immediate scheduled task or startup script via a compromised GPO.
+- **Golden Ticket (forged TGT):** Encrypted using the compromised **`krbtgt`** account's AES-256 (preferred over RC4 `0x17`) key. Allows impersonating any domain user until `krbtgt` is **rotated twice** (at least 10 hours apart to allow replication and existing TGT expiry).
+
+```cmd
+# Windows (Mimikatz — lab only; AES-256 avoids noisy RC4 downgrade alerts)
+kerberos::golden /user:Administrator /domain:corp.local /sid:<DOMAIN_SID> /aes256:<KRBTGT_AES256> /ptt
+```
+
+```bash
+# Linux (Impacket ticketer.py -> .ccache)
+impacket-ticketer -aesKey <KRBTGT_AES256> -domain-sid <DOMAIN_SID> -domain corp.local Administrator
+export KRB5CCNAME=Administrator.ccache
+```
+
+- **Silver Ticket (forged TGS):** Encrypted with a target service account's hash (`CIFS`, `HTTP`, `MSSQL`). Never contacts the KDC—eliminating Event ID `4769` on the Domain Controller.
+- **Skeleton Key:** In-memory patch to DC `lsass.exe` adding a master password alongside valid passwords (cleared on reboot; blocked by PPL/Credential Guard).
+- **`AdminSDHolder` / `SDProp` Backdoor:** Granting a controlled account rights on `CN=AdminSDHolder,CN=System,...` causes `SDProp` to re-apply those rights to all protected groups every 60 minutes.
+- **GPO Persistence:** Pushing an immediate scheduled task or startup script via a compromised Group Policy Object.
 
 ---
 
 ## 2. Command & Control (C2) Architecture & OPSEC
 
-Resilient authorized red-team infrastructure isolates operators from exposed redirectors:
+Resilient authorized red-team infrastructure isolates the Team Server behind disposable edge redirectors:
 
 ```text
-Target Host ──[ HTTPS / DNS ]──> Edge Redirector (Nginx/Apache/Caddy) ──> Team Server (Private VLAN)
-                                  └─ Filters non-matching URI/UA ──> Decoy Site
+Target Host ──[ HTTPS / DNS ]──> Edge Redirector (Nginx / Caddy) ──> Team Server (Private VLAN)
+                                  └─ Non-matching URI / UA ────────> Benign Decoy Site
 ```
 
-### Core C2 OPSEC Principles
+### Core C2 OPSEC Rules
 
-1. **Segregate Redirectors**: Never expose the Team Server IP directly to targets. Route traffic through ephemeral redirectors filtering by URI path, User-Agent, or mTLS.
-2. **Realistic Traffic Profiles**: Match beacon intervals with **jitter** (e.g., `60s ± 35%`), blend headers/URIs with normal HTTPS egress, and avoid default framework certificates or strings (`Meterpreter`, default Cobalt Strike malleable profiles).
-3. **Minimize Disk Drops**: Prefer in-memory execution (BOFs, reflective loaders, carefully staged payloads) over dropping raw executables into `C:\Users\Public`.
-4. **Operational Logging**: Maintain a timestamped **operator log** of every IP, command, created file, registry modification, user/group edit, and credential touched. This enables effortless deconfliction with Blue Team and accurate cleanup.
+1. **Segregate Redirectors:** Never expose the Team Server IP directly to targets. Filter strictly by URI path, User-Agent, or mTLS headers; redirect scanners and defenders to a benign site.
+2. **Realistic Traffic Profiles:** Configure beacon intervals with **jitter** (e.g., `60s ± 35%`), blend headers with legitimate HTTPS egress, and avoid default framework certificates/strings.
+3. **Minimize Disk Drops:** Prefer in-memory execution (BOFs, reflective loaders) over dropping raw binaries into `C:\Users\Public` or `/tmp`.
+4. **Timestamped Operator Logging:** Log every source IP, command, created file, registry key, user/group modification, and credential touched to support instant Blue Team deconfliction and complete cleanup.
 
 ---
 
-## 3. Active Directory Hardening & Blue Team Playbook
+## 3. Prioritized Hardening & Blue Team Playbook
 
-Every offensive technique maps cleanly to a concrete, durable defense. Prioritize controls that **break entire attack classes**, not single tools:
+Prioritize controls that **eliminate entire attack classes**, not individual tool signatures:
 
-| Tier | Control | What It Eliminates |
+| Tier | Defensive Control | Attack Class Eliminated |
 |---|---|---|
-| **Identity** | **Tiered Admin Model** (Tier 0 / 1 / 2) + PAWs | Prevents workstation compromise from harvesting Domain Admin creds |
-| **Identity** | **Protected Users** group + **Credential Guard** + **RunAsPPL** | Blocks NTLM fallback, WDigest cleartext, and casual LSASS dumping |
-| **Identity** | **gMSA** (Group Managed Service Accounts) + 25+ char passwords | Eliminates Kerberoasting risk on service accounts |
-| **Identity** | Rotate `krbtgt` **twice** (10+ hours apart) during IR | Invalidates forged Golden Tickets across the domain |
-| **Network** | Require **SMB Signing**, **LDAP Signing & EPA**, disable **LLMNR/NBT-NS/WPAD** | Kills Responder poisoning & `ntlmrelayx` relaying |
-| **Network** | Deploy **LAPS** + block workstation-to-workstation `445`/`5985`/`3389` | Stops horizontal lateral movement via local admin reuse |
-| **AD Hygiene** | Set `ms-DS-MachineAccountQuota = 0` & audit BloodHound ACLs monthly | Removes noPac, RBCD, and unintended `GenericAll`/`WriteDacl` paths |
-| **Endpoint** | HVCI + Vulnerable Driver Blocklist + **Sysmon** (EID `1, 3, 7, 8, 10, 11, 13`) | Hardens Ring 0 against BYOVD & lights up memory injection telemetry |
-| **Auditing** | Alert on EID **`4662`** (DCSync), **`4769`** (RC4 TGS), **`7045`** (Services), **`4698`** (Tasks) | High-signal detections mapped directly to real attacker tradecraft |
+| **Identity** | **Tiered Admin Model** (Tier 0/1/2) + PAWs | Prevents workstation compromises from exposing Domain Admin creds |
+| **Identity** | **Protected Users** + **Credential Guard** + **RunAsPPL** | Blocks NTLM fallback, WDigest cleartext, and user-mode LSASS dumps |
+| **Identity** | **gMSA** + 25+ char randomized passwords | Removes practical Kerberoasting cracking risk |
+| **Identity** | Rotate `krbtgt` **twice** (10+ hours apart) during IR | Invalidates all forged Golden Tickets |
+| **Network** | Require **SMB Signing**, **LDAP Signing & EPA**, disable **LLMNR/NBT-NS/WPAD** | Neutralizes Responder poisoning and `ntlmrelayx` relaying |
+| **Network** | Deploy **LAPS** + block workstation-to-workstation `445`/`5985`/`3389` | Stops horizontal lateral movement via reused local admin hashes |
+| **AD Hygiene** | `ms-DS-MachineAccountQuota = 0` + monthly BloodHound ACL audits | Eliminates noPac, RBCD, and stray `GenericAll`/`WriteDacl` paths |
+| **Endpoint** | HVCI + Vulnerable Driver Blocklist + **Sysmon** (`1,3,6,7,8,10,11,13,19-21`) | Blunts BYOVD and illuminates memory/persistence telemetry |
+| **Auditing** | High-signal alerts on EID **`4662`**, **`4769` (`0x17`)**, **`7045`**, **`4698`**, **`4886`** | Catches DCSync, Kerberoasting, services, tasks, and AD CS abuse |
 
 ---
 
-## 4. Assessment Execution Checklist (Quick Reference)
+## 4. Engagement Lifecycle Checklist
 
-1. **Pre-Engagement**: Written authorization, explicit IP/domain scope, emergency contacts, and deconfliction channel.
-2. **External**: Passive OSINT → DNS/CT logs → full TCP + top UDP scans → web/vhost/API enumeration.
-3. **Internal Foothold**: SMB signing check → LLMNR/relay posture → null/guest shares → password policy before spraying.
-4. **Privilege Escalation**: Native token/service triage (`whoami /all`, `sudo -l`, `ss -lntp`) → targeted automated checks → verify findings manually.
-5. **Domain Expansion**: BloodHound graph → ACLs/delegation/AD CS → Kerberoasting/AS-REP → `DCSync` (only when in scope).
-6. **Cleanup & Reporting**: Revert **every** persistence artifact, deliver an executive summary + prioritized remediation table + reproducible evidence.
+1. **Pre-Engagement:** Signed authorization, explicit IP/domain scope, emergency stop contacts, and deconfliction channel.
+2. **External:** Passive OSINT → DNS/CT logs → full TCP + priority UDP → web/vhost/API testing.
+3. **Internal Foothold:** SMB signing → LLMNR/relay exposure → shares/GPP → password policy before spraying.
+4. **Privilege Escalation:** Native token/service triage (`whoami /all`, `sudo -l`, `ss -lntp`) → targeted checks → manual verification.
+5. **Domain Expansion:** BloodHound graph → ACLs/delegation/AD CS → Kerberoasting/AS-REP → `DCSync` (in scope only).
+6. **Cleanup & Reporting:** Revert every persistence artifact; deliver executive summary, prioritized remediation plan, and reproducible technical evidence.
 
 ---
 
-## Continue Exploring
+## References
 
-You have reached the end of the **12-Chapter Offensive Security Playbook**. Dive deeper into specific mechanisms in the [Blog Archive](/blog/), review hands-on walkthroughs in [Labs](/labs/), or inspect the source-level security tools in [Projects](/projects/).
+- Microsoft Learn — [Securing Privileged Access (Tier Model & PAWs)](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model)
+- Microsoft Learn — [Resetting the `krbtgt` Account Password](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/forest-recovery-guide/ad-forest-recovery-reset-the-krbtgt-password)
+- MITRE ATT&CK — [T1558.001: Golden Ticket](https://attack.mitre.org/techniques/T1558/001/), [T1053.005: Scheduled Task](https://attack.mitre.org/techniques/T1053/005/), [T1090.002: External Proxy / Redirectors](https://attack.mitre.org/techniques/T1090/002/)
