@@ -134,12 +134,33 @@ zip2john backup.zip > zip.hash && john --wordlist=/usr/share/wordlists/rockyou.t
 
 ---
 
-## 4. Detection, Hardening & References
+## 4. Mechanics, Limits & Defensive Telemetry
+
+### Windows Secret Stores and Extraction Paths
+- **SAM/SYSTEM/SECURITY:** `SAM` stores local account password verifiers (LM/NT hashes where present) encrypted with a boot key protected by `SYSTEM`; `SECURITY` stores LSA secrets and cached domain credentials (DCC2). Dumping the hives requires sufficient privilege (SYSTEM/administrator or backup-equivalent access); `reg save` output is still a sensitive credential file and must be protected/cleaned up. Offline parsing on the attacker host avoids running credential-dumping code on the target, but the registry reads/writes and resulting files remain visible to EDR/file logging.
+- **LSASS:** In traditional non-Credential Guard systems, LSASS memory holds credential material for active logon sessions; `RunAsPPL` restricts access from non-PPL user-mode callers, and Credential Guard moves protected domain secrets into VTL1. Minidump creation via signed Windows utilities (`comsvcs.dll`, Task Manager, `procdump`) may bypass some user-mode hooks but is still constrained by PPL and heavily visible in process-access/driver telemetry. A minidump is equivalent to credential theft; encrypt and delete copies when finished.
+- **DCSync:** Requires replication rights (`DS-Replication-Get-Changes` and `...-All` typically on the domain root). The DC logs DS access (Directory Service Access auditing, event `4662`) with replication GUIDs; it is not a stealthy "read the database file" operation. DCSync obtains hashes/keys for accounts, not automatically plaintext passwords, and some accounts (e.g., krbtgt) require special handling because of password history/rotation.
+- **DPAPI:** User DPAPI master keys are protected by the user's password/NTLM-derived key; domain backup keys protect recovery and can decrypt blobs for domain users. DPAPI decryption requires the right user context or backup key, and machine-scope secrets use DPAPI machine keys. Browser credential stores add their own encryption layers (older Chromium DPAPI vs newer app-bound keys), so `SharpChrome`/`SharpDPAPI` results depend on the browser version and logon context. Cookies/session tokens can be more immediately useful than decrypted passwords.
+- **Cached domain credentials:** DCC2/MS-Cache verifiers are designed for offline domain logon and are deliberately slow to verify; they are high-value targets in `SECURITY` hives and remain outside Credential Guard's protection.
+
+### Cracking Mechanics and Practical Limits
+Kerberos and Net-NTLMv2 modes behave differently: RC4 TGS (`13100`) and AS-REP (`18200`) derive from the fast NT hash, while AES TGS (`19600`/`19700`) and DCC2 (`2100`) apply key stretching and are orders of magnitude slower per guess. Net-NTLMv2 (`5600`) caps at the network response format and requires a challenge/response pair; it is not equivalent to an NT hash for pass-the-hash (cracking reveals the password, whereas the captured response alone does not authenticate elsewhere). NTLM (`1000`), `sha512crypt` (`1800`), and KeePass KDBX (`13400`) have different memory/time profiles; GPU vs CPU selection and workload type (e.g., `-O` optimized kernels) affect speed and password-length limits. Rules expand candidates but multiply keyspace; masks are effective only for known patterns; hybrid attacks combine both. `--show` reads the potfile and can be misleading if the hash format/mode differs. Cloud cracking and distributed rigs are outside a single-host lab but follow the same key-derivation constraints.
+
+Operational caution: cracked passwords may be reused across accounts/services; validate only within authorized scope and avoid lockout while spraying. Clean up hashes, dumps, potfiles, and temporary hive exports according to engagement data-handling rules.
+
+### Detection & Telemetry
+High-signal events include Sysmon `10` (`ProcessAccess` on `lsass.exe` with `PROCESS_VM_READ`/query rights), Sysmon `11` and Windows `4656`/`4663` for hive exports or suspicious files, security `4656`/`4663`/`4670` ACL changes, `7045` driver loads, and Directory Service `4662` replication access. Process command lines (`reg save`, `rundll32 comsvcs.dll MiniDump`, `powershell` invoking `MiniDumpWriteDump`, `mimikatz` strings) can be caught, but attackers can rename binaries or use .NET/API calls — behavior and handle access remain more robust. Credential Guard/`RunAsPPL`, LDAP/SMB signing, and least privilege reduce the value of extracted artifacts. Defenders should alert on unexpected access to LSASS/SAM/SECURITY and on `4662` from non-DC principals, and should baseline legitimate backup/EDR activity to reduce false positives.
+
+---
+
+## 5. Detection, Hardening & References
 
 - Enable **Credential Guard (`VTL1`)** and **LSASS `RunAsPPL = 1`**; keep **WDigest `UseLogonCredential = 0`**.
 - Monitor **Sysmon Event ID `10`** targeting `lsass.exe` (`0x1010`, `0x1410`, `0x1F3FFF`), Windows **`4662`** (`DCSync` replication GUIDs), and **`4656`/`4663`** on `SAM`/`SECURITY`.
-- Enforce 14+ char passphrases, rotate `krbtgt` twice after suspected compromise, and audit SMB shares continuously with Snaffler-style rules.
+- Enforce strong unique passphrases (length + randomness; screen against breached lists), rotate `krbtgt` twice after suspected compromise, and audit SMB shares continuously with Snaffler-style rules.
+- Store backups and DPAPI recovery keys securely; restrict who holds replication rights and Domain Admin/Backup Operator membership; monitor for unusual LSASS handle access and hive exports.
 
 - Microsoft Learn — [Configuring Additional LSA Protection (`RunAsPPL`)](https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection)
+- Microsoft Learn — [Credential Guard Overview](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/)
 - Hashcat Wiki — [Hashcat Example Hashes & Modes](https://hashcat.net/wiki/doku.php?id=example_hashes)
 - MITRE ATT&CK — [T1003: OS Credential Dumping](https://attack.mitre.org/techniques/T1003/) & [T1110.002: Password Cracking](https://attack.mitre.org/techniques/T1110/002/)

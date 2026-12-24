@@ -187,11 +187,31 @@ Start-Process "C:\Windows\System32\fodhelper.exe"
 
 ---
 
-## 7. Detection, Hardening & Exam Checklist
+## 7. Mechanics, Limits & Defensive Telemetry
+
+### Token and Privilege Mechanics
+Windows access tokens contain a user SID, group SIDs, privileges, integrity level, session ID, and logon type. A process runs with a **primary token**; threads can temporarily use **impersonation tokens** via `ImpersonateLoggedOnUser`/`SetThreadToken`. Privileges are capabilities separate from DACLs: `SeDebugPrivilege` changes how the kernel performs access checks for certain process/thread objects (not a blanket bypass of every object DACL, and not effective against PPL processes). `SeBackupPrivilege`/`SeRestorePrivilege` change file/registry access behavior only when the calling code requests the corresponding access and the privilege is enabled — tools must request `FILE_FLAG_BACKUP_SEMANTICS` or equivalent APIs; simply holding the privilege does not make every copy automatically succeed. `SeTakeOwnershipPrivilege` grants write-owner access, but assigning ownership does not itself grant read/write; an additional ACL change and often a new handle are needed. `SeImpersonatePrivilege` lets a process call `ImpersonateNamedPipeClient`/`CreateProcessWithTokenW` under constraints; token stealing requires a token with sufficient integrity/privileges, and many potato-style exploits depend on specific service/COM/network conditions that patched Windows versions or hardened configurations may not satisfy.
+
+### Service, Registry, and Installation Misconfigurations
+- **Service DACLs:** `sc config` succeeds only if the caller has `SERVICE_CHANGE_CONFIG` (or equivalent) on the service. Restarting a service may require start/stop rights; some services cannot be stopped without reboot or have dependencies. Changing `binPath` does not execute code until the service starts (or the system reboots).
+- **Unquoted service paths:** the exact search sequence depends on the path string and `CreateProcess` quoting rules; writable intermediate directories are the exploitable condition. Newer Windows still allow unquoted paths; the fix is quoting the path and locking down directory ACLs.
+- **`AlwaysInstallElevated`:** both `HKLM` and `HKCU` policy values must be set; this is disabled by default and often blocked by application control. MSI execution is still subject to installer policy and service account context.
+- **UAC bypasses:** UAC is an elevation prompt, not a security boundary (`Microsoft` has repeatedly stated this); bypass techniques target auto-elevating binaries or COM interfaces and are sensitive to Windows build and patch level. They generally require the user to already be an administrator with a filtered token. The `fodhelper`/`ms-settings` registry path is well known and heavily monitored; cleanup and lab-only use are essential. Enabling UAC at "Always Notify" raises friction but does not stop every auto-elevation path.
+- **Kernel exploits:** matching `systeminfo` hotfixes to exploit databases is suggestive, not proof; versions/build numbers can be backported or missing patches listed incorrectly. Exploits can crash the kernel, trigger BitLocker recovery, or corrupt state; validate in a lab first.
+
+### Detection & Telemetry
+Useful signals include service creation/modification (`7045`, `4697`, `4657` registry changes for service keys), process creation with suspicious parent/child relationships (service host spawning `cmd`/`powershell`), unexpected token/privilege use (advanced audit `4672`/`4673`/`4674`), writes to service binaries or `utilman.exe`, and registry changes under `HKCU\Software\Classes\ms-settings` or `CurrentVersion\Policies\System` (UAC). `SeDebugPrivilege` enabled in a non-security process or handle opens against sensitive processes should be correlated with source image/signature. Baseline legitimate administrators and patch tools to reduce noise.
+
+*Limits:* privilege names do not equal exploitability, local enumeration tools generate distinctive process/network activity, and some misconfigurations require a reboot or specific user context to exploit. Report the concrete mechanism (for example, writable service binary path with `SERVICE_CHANGE_CONFIG`) and the verified impact rather than only a tool finding.
+
+---
+
+## 8. Detection, Hardening & Exam Checklist
 
 **Detection & Hardening:**
 - Monitor **Event ID `7045` / `4697`** (new/modified services), **Event ID `4672`** (special privileges assigned), and `SeLoadDriverPrivilege` / `SeDebugPrivilege` anomalies.
 - Keep `AlwaysInstallElevated` disabled (`0x0`), audit service DACLs and unquoted paths, minimize `DnsAdmins`/`Server Operators`/`Backup Operators` memberships, and set UAC to **Always Notify**.
+- Monitor registry changes to auto-elevating binary hijack keys and process creation where `svchost.exe`/service hosts spawn shells; restrict who can write to service directories and use WDAC/application control where feasible.
 
 **HTB / THM / OSCP Exam Checklist:**
 1. `whoami /all` — inspect every privilege and group membership.

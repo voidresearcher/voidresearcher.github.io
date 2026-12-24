@@ -215,7 +215,32 @@ arjun -u http://target.example/api/user -m GET -oJ params.json
 
 ---
 
-## 5. Defensive Detection & Hardening
+## 5. Mechanics, Limits & Operational Pitfalls
+
+### Passive OSINT Is Not Zero-Risk or Complete
+Passive sources do not send packets to the target, but they can be incomplete, stale, or polluted. CT logs record certificates but not necessarily every live service (internal names, wildcard certs, non-TLS services); historical archives may include third-party links; subdomain aggregators overlap and miss private sources. Scope and attribution still matter: a hostname containing the target's name may be owned by a third party, and cloud/CDN IPs must not be scanned directly without confirming ownership. Treat OSINT results as candidate hypotheses with source and timestamp, not facts.
+
+### DNS Resolution Mechanics That Change Recon Results
+A recursive resolver walks from root hints to the authoritative nameserver, caching answers according to TTL; negative answers (NXDOMAIN/NODATA) can also be cached, so repeated queries can hide transient records. Useful checks:
+
+- **CNAME chains:** `dnsx -cname` reveals the real canonical target; a chain ending in an unclaimed cloud bucket/SaaS endpoint is a takeover candidate, but only if the service actually allows claiming and the record is not protected by other controls.
+- **Wildcard DNS:** an authoritative server may return the same A/AAAA record for any random name. Resolve several random labels and compare before flagging subdomains; otherwise every fuzzed name looks alive.
+- **SRV and TXT records:** `_ldap._tcp.dc._msdcs.<domain>`, `_kerberos._tcp.<domain>`, `_kerberos._udp.<domain>`, `_kpasswd._tcp.<domain>`, and `_gc._tcp.<domain>` reveal AD service location; TXT records can expose SPF/DKIM/DMARC configuration and SaaS ownership verification tokens.
+- **Zone transfers (AXFR/IXFR):** AXFR requires TCP/53 and an authoritative server configured to allow the querying IP; modern AD DNS and hardened public DNS refuse by default. A successful transfer is a misconfiguration finding, not a default.
+- **Resolution failures:** internal names often depend on correct resolver/search-domain configuration; `systemd-resolved`/VPN split-DNS or `/etc/hosts` precedence can cause the host to query public resolvers and return NXDOMAIN. Verify with `dig @<resolver>` directly and inspect `resolvectl status` where applicable. Kerberos service-ticket paths require SPN/hostname alignment; connecting by IP can change which authentication mechanism is negotiated.
+
+### TCP/UDP Scanning Semantics and False Negatives
+SYN scanning (`-sS`) requires raw sockets/privileges and sends a RST on SYN-ACK to avoid completing the connection; connect scanning (`-sT`) uses the OS stack and is more compatible with restrictive local environments but produces full connection logs on the target. Both can miss open ports when firewalls rate-limit or drop probes, when IDS/IPS sends resets, or when `--min-rate` exceeds path capacity. UDP scanning is inherently slow and noisy because most services do not reply to arbitrary payloads; silence is `open|filtered`, not proof of closed. ICMP unreachable responses may be filtered, so `-Pn` and retries are often needed. Verified open-port data should be reviewed before running intrusive NSE scripts; NSE categories (`default`, `safe`, `discovery`, `intrusive`, `vuln`) differ in impact, and some scripts can degrade or crash fragile services.
+
+### Web Enumeration and Vhost Pitfalls
+Directory brute-force results depend heavily on wordlists and response calibration: dynamic 404 pages, WAF soft-blocks, localization, and redirects to login can all create false positives unless baseline comparisons are tuned (`-fs`, `-fw`, `-fc`). Host-header vhost discovery only works when the front end routes by `Host` and the baseline response differs; TLS SNI and HTTP/2 `:authority` may need separate handling. Crawling authenticated areas requires session cookies/tokens, and JavaScript-rendered routes may require a headless browser or API discovery rather than static crawling. Respect robots/authorization scope and rate limits; avoid destructive or state-changing requests during discovery.
+
+### Telemetry and Detection Notes
+DNS, firewall/proxy, web server, and endpoint logs may show different fragments of the same reconnaissance: resolver queries (AXFR, high-entropy subdomains), SYN scans with short-lived connections, repeated HTTP 404/403 bursts, unusual `Host` headers, and web crawling user agents. Detection should baseline legitimate asset discovery and focus on volume, breadth, and sequencing. Encrypted DNS, distributed source IPs, and passive-only steps can leave little target-side telemetry; absence of logs is not absence of activity.
+
+---
+
+## 6. Defensive Detection & Hardening
 
 - **Detection:** Alert on sequential `SYN` sweeps without completing handshakes across wide port ranges, unauthorized `AXFR` attempts, repeated `NXDOMAIN` bursts (DNS brute-forcing), and abnormal `Host:` header entropy on reverse proxies.
 - **Hardening:** Restrict `AXFR` to authorized secondary DNS servers only, enforce strict ingress firewall allow-lists, strip verbose `Server`/`X-Powered-By` banners, remove dangling DNS `CNAME` records, and monitor Certificate Transparency logs continuously for unexpected certificate issuance.
@@ -226,5 +251,6 @@ arjun -u http://target.example/api/user -m GET -oJ params.json
 
 - Nmap Project — [Nmap Reference Guide (Scan Techniques & NSE)](https://nmap.org/book/man.html)
 - RFC 6962 — [Certificate Transparency](https://www.rfc-editor.org/rfc/rfc6962)
+- RFC 1035 — [Domain Names — Implementation and Specification](https://www.rfc-editor.org/rfc/rfc1035)
 - ProjectDiscovery — [`subfinder`, `dnsx`, `httpx`, `katana` Documentation](https://docs.projectdiscovery.io/)
 - MITRE ATT&CK — [T1595: Active Scanning](https://attack.mitre.org/techniques/T1595/) & [T1596: Search Open Technical Databases](https://attack.mitre.org/techniques/T1596/)

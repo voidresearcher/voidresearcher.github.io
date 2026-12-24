@@ -72,7 +72,9 @@ nxc smb <DC_IP> -u 'guest' -p '' --shares --rid-brute 5000
 nxc ldap <DC_IP> -u '' -p '' --users
 ldapsearch -x -H ldap://<DC_IP> -b "DC=corp,DC=local" "(objectClass=user)" sAMAccountName
 
-# 3. Validate username list via Kerberos (fast, does NOT trigger failed-logon lockouts!)
+# 3. Validate username list via Kerberos AS-REQ (does not normally
+# increment account badPwdCount/lockouts, but still generates Kerberos
+# error/DC telemetry and can reveal valid accounts)
 kerbrute userenum --dc <DC_IP> -d corp.local /usr/share/seclists/Usernames/xato-net-10-million-usernames.txt
 
 # 4. Unauthenticated AS-REP Roasting check (accounts with DONT_REQ_PREAUTH)
@@ -154,7 +156,36 @@ net accounts /domain
 
 ---
 
-## 7. Detection & Defensive Controls
+## 7. Mechanics, Limits & Operational Telemetry
+
+### Directory Data and Protocols
+AD DS stores objects in `NTDS.dit` and exposes them through LDAP, while DNS locates services and domain controllers. LDAP clients first bind: **simple bind** sends credentials and should only be used over LDAPS or with signing/channel binding protections; **SASL/GSSAPI (Kerberos)** binds without sending a password. Anonymous bind behavior depends on DC policy and is disabled by default in modern configurations. LDAP queries can be paged (`LDAP_CONTROL_PAGEDRESULTS`), filtered by attributes/object classes, and scoped to naming contexts; Global Catalog queries (`3268/3269`) are partial-attribute searches across domains, which is why BloodHound/SharpHound may query GC for cross-domain trust and membership data.
+
+LDAP administrative rights are governed by ACLs on directory objects, not filesystem permissions; auditing requires Directory Service Access auditing and diagnostic logging (Event `1644` is tied to expensive/inefficient search diagnostics, not a complete LDAP access log). Because LDAP traffic can be encrypted (LDAPS/StartTLS) or signed, network-only detection is limited without endpoint/DC telemetry. LDAP signing protects integrity of LDAP bind/operations, while channel binding (EPA) binds authentication to the TLS channel and is crucial against relay.
+
+### Replication, FSMO, GPO, and Trusts
+- **Replication:** Multi-master replication propagates changes between DCs; each object has metadata (`repsFrom`, USNs, invocation IDs) used for conflict resolution. DCSync abuses the replication protocol (`DRSUAPI`) by presenting as a DC; the required rights (`DS-Replication-Get-Changes`, `...-All`) are high-value ACL edges. Directory Service Access auditing records replication access (`4662`) with GUIDs, though the event must be interpreted with the extended-rights GUIDs and the account context.
+- **FSMO roles:** Schema Master and Domain Naming Master are forest-wide; PDC Emulator, RID Master, and Infrastructure Master are domain-wide. Losing a role holder affects specific operations (schema changes, domain add/remove, time/password/lockout behavior, RID allocation, cross-domain references). FSMO role holders are Tier-0 assets; compromise of a DC hosting roles is equivalent to domain/forest compromise.
+- **GPOs:** Group Policy objects are stored in AD (`groupPolicyContainer`) with files in `SYSVOL` replicated via DFS-R; clients read GPOs over SMB/LDAP. Write access to a linked GPO or `SYSVOL` policy files can yield code execution across linked OUs/computers; `SYSVOL` can also contain legacy credentials (`Groups.xml` cpassword) and scripts. GPO processing is subject to security filtering, WMI filters, and link order — a writable GPO is only impactful if linked/applied and the attacker can modify relevant settings/files.
+- **Trusts:** Intra-forest trusts are transitive within the forest; external/cross-forest trusts are non-transitive by default and may enforce SID filtering (`Quarantine`). SID filtering blocks SIDs from the other forest in authorization data (except allowed well-known SIDs), which limits naive ExtraSids attacks across an external trust; it may not be enabled or may allow specific SIDs depending on configuration. Trust direction/transitivity and selective authentication affect what cross-trust access is possible.
+
+### BloodHound/Enumeration Data Semantics
+SharpHound/BloodHound collect object properties, group memberships, ACLs, sessions, trusts, GPO links, and local admin/remote access rights. The graph is a **snapshot** with collection-method caveats:
+
+- **ACL edges** reflect effective rights derived from ACEs; inherited ACEs and object-specific rights matter. A single `GenericAll` edge is straightforward, but some paths depend on rights like `WriteOwner` + `WriteDacl` or extended rights.
+- **Session data** depends on collection method (`NetSessionEnum`, registry, C$ checks, etc.), requires privileges on target hosts, and is timing-sensitive. Missing session data does not mean no sessions; false/aged data can suggest paths that no longer exist.
+- **Local admin rights** and GPO edges depend on collection scope and can be stale after changes. Always verify a high-value edge with a targeted check before exploiting.
+- **Collection noise:** SharpHound/BloodHound commonly produce broad LDAP, SMB, and RPC fan-out; modern EDR/NDR and DC logging can detect it, and some enforcement tools throttle or block enumeration.
+
+### Kerberos Username Enumeration and Spray Limits
+Kerberos AS-REQ username enumeration distinguishes "client not found" from "pre-authentication required" errors and generally does not increment bad-password counters, but it still creates DC Kerberos traffic and may be logged; overly rapid enumeration can look like scanning. Password spraying must account for domain and fine-grained password/lockout policies, existing bad-password counts, and the observation window; "1–2 passwords across users then wait" is a safety heuristic, not a guarantee against lockouts if prior failures exist. Kerberos pre-authentication failures and NTLM failures can produce different event patterns; monitor both.
+
+### Defensive Telemetry and Limits
+Useful controls include disabling LLMNR/NBT-NS/mDNS where unused, requiring LDAP signing + channel binding, restricting anonymous binds, tiering admin access, protecting Tier-0 accounts with Protected Users/smart cards, monitoring replication rights changes and `4662`, auditing GPO changes, and restricting who can write `SYSVOL`/GPOs. Event IDs alone are noisy: `1644` requires diagnostic thresholds; `4662` requires correct audit policy and GUID mapping; network LDAP telemetry may be encrypted. Combine DC logs with endpoint process/authentication telemetry and identity-protection tools, and baseline legitimate admin/helpdesk activity to reduce false positives.
+
+---
+
+## 8. Detection & Defensive Controls
 
 - **LDAP Reconnaissance Telemetry**: Enable **Directory Service Event ID `1644`** (with adjusted `Expensive Search Results Threshold` / `Inefficient Search Results Threshold`) or monitor LDAP traffic via Defender for Identity / ETW (`Microsoft-Windows-LDAP-Client`) for bulk queries filtering `servicePrincipalName=*`, `userAccountControl`, or `nTSecurityDescriptor`.
 - **BloodHound / SharpHound Collection**: Alert on rapid sequential **SAMR (`MS-SAMR`) / SRVSVC (`NetSessionEnum`) / SMB `445`** fan-out from a single non-admin workstation across many hosts, and **Event ID `4662`** bursts.
@@ -166,5 +197,6 @@ net accounts /domain
 ## References
 
 - Microsoft Learn — [Active Directory Domain Services Overview](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/active-directory-domain-services-overview)
+- Microsoft Learn — [Active Directory Technical Specification (`[MS-ADTS]`)](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/)
 - BloodHound Documentation — [BloodHound Community Edition Docs](https://bloodhound.specterops.io/)
 - MITRE ATT&CK — [T1087.002: Domain Account Discovery](https://attack.mitre.org/techniques/T1087/002/) & [T1069.002: Domain Groups](https://attack.mitre.org/techniques/T1069/002/)

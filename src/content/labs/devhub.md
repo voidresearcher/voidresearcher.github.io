@@ -480,17 +480,17 @@ This is one of the most important findings in the entire machine.
 
 We learned three things at once.
 
-#### 1. Jupyter runs as `analyst`
+### 1. Jupyter runs as `analyst`
 
 ```text
 ```
-#### 2. Jupyter is listening on localhost
+### 2. Jupyter is listening on localhost
 
 ```text
 127.0.0.1:8888
 ```
 
-#### 3. The authentication token is exposed in the process command line
+### 3. The authentication token is exposed in the process command line
 
 ```text
 --ServerApp.token=<REDACTED>
@@ -1306,7 +1306,7 @@ mcp-dev
 
 ## 29. Jupyter Token Exposure
 
-#### Root Cause
+### Root Cause
 
 The Jupyter authentication token was passed through the process command line:
 
@@ -1316,7 +1316,7 @@ The Jupyter authentication token was passed through the process command line:
 
 This allows local users with sufficient process visibility to recover the credential.
 
-#### Why This Is Dangerous
+### Why This Is Dangerous
 
 The token is not just configuration.
 
@@ -1324,7 +1324,7 @@ It is an authentication credential.
 
 Once recovered, it can be used to authenticate to the Jupyter server.
 
-#### Security Boundary
+### Security Boundary
 
 ```text
 mcp-dev
@@ -1337,7 +1337,7 @@ Jupyter token
 Jupyter API
 ```
 
-#### Remediation
+### Remediation
 
 Do not place sensitive credentials directly in command-line arguments.
 
@@ -1360,7 +1360,7 @@ Use an appropriate secret-management mechanism and:
 
 ## 30. Jupyter Arbitrary Code Execution as Analyst
 
-#### Root Cause
+### Root Cause
 
 The authenticated Jupyter API allowed creation of Python kernels.
 
@@ -1372,7 +1372,7 @@ Therefore the spawned kernel also ran as:
 
 ```text
 ```
-#### Impact
+### Impact
 
 A lower-privileged account could cross the:
 
@@ -1382,7 +1382,7 @@ mcp-dev → analyst
 
 security boundary.
 
-#### Remediation
+### Remediation
 
 - Restrict access to Jupyter.
     
@@ -1403,7 +1403,7 @@ security boundary.
 
 ## 31. Hard-Coded Administrative API Key
 
-#### Root Cause
+### Root Cause
 
 The root-owned service contained a valid API key directly in its source code.
 
@@ -1413,13 +1413,13 @@ Conceptually:
 VALID_API_KEY = "<SECRET>"
 ```
 
-#### Why This Is Dangerous
+### Why This Is Dangerous
 
 Anyone who can read the source code can potentially recover the credential.
 
 If that credential has administrative privileges, source-code disclosure becomes credential compromise.
 
-#### Remediation
+### Remediation
 
 - Remove secrets from source code.
     
@@ -1440,7 +1440,7 @@ If that credential has administrative privileges, source-code disclosure becomes
 
 ## 32. Root SSH Private Key Disclosure
 
-#### Root Cause
+### Root Cause
 
 The internal operations API exposed a tool capable of reading:
 
@@ -1450,13 +1450,13 @@ The internal operations API exposed a tool capable of reading:
 
 and returning it through the API.
 
-#### Impact
+### Impact
 
 Possession of the private key allowed authentication as root.
 
 This means the API effectively exposed the root authentication boundary.
 
-#### Remediation
+### Remediation
 
 - Remove the endpoint.
     
@@ -1479,7 +1479,7 @@ The final impact is complete host compromise.
 
 An attacker who follows this chain can potentially obtain:
 
-#### Confidentiality Impact
+### Confidentiality Impact
 
 Access to:
 
@@ -1498,7 +1498,7 @@ Access to:
 - private keys
     
 
-#### Integrity Impact
+### Integrity Impact
 
 Root access can allow an attacker to:
 
@@ -1515,7 +1515,7 @@ Root access can allow an attacker to:
 - disable security controls
     
 
-#### Availability Impact
+### Availability Impact
 
 Root access can allow:
 
@@ -1530,7 +1530,7 @@ Root access can allow:
 - disabling applications
     
 
-#### Credential Impact
+### Credential Impact
 
 The attack chain exposes multiple credentials:
 
@@ -1620,7 +1620,7 @@ Unexpected root authentication should be treated as a high-priority security eve
 
 Some relevant ATT&CK techniques for this attack chain include:
 
-#### T1190 - Exploit Public-Facing Application
+### T1190 - Exploit Public-Facing Application
 
 Applicable to the initial MCPJam RCE.
 
@@ -1632,11 +1632,11 @@ MCPJam
    |
    v
 ```
-#### T1552 - Unsecured Credentials
+### T1552 - Unsecured Credentials
 
 Relevant to credentials exposed through process arguments and application source code.
 
-#### T1078 - Valid Accounts
+### T1078 - Valid Accounts
 
 Relevant when valid recovered credentials are used for authentication.
 

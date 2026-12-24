@@ -164,11 +164,40 @@ Native signed OS binaries reduce disk-drop artifacts, though modern EDRs aggress
 
 ---
 
-## 5. Defensive Detection & Hardening
+## 5. Mechanics, Limits & Operational Realities
+
+### PTY, Job Control, and Shell Stability
+A shell connected only to a socket is a **non-interactive** process tree: its stdio are pipes/sockets, there is no controlling terminal, and signal-generating keystrokes (`Ctrl+C`, `Ctrl+Z`) are handled by your local terminal, not the remote foreground process group. A PTY turns the socket into a terminal device so line discipline, job control, `isatty()` checks, and password prompts work. `stty raw -echo` changes the local terminal so bytes pass through unchanged and local echo does not duplicate remote output; the remote PTY must still be configured for the correct `TERM` and window size. `socat` with `pty,stderr,setsid,sigint,sane` does similar setup in one shot. These quality-of-life upgrades alter telemetry only minimally, but interactive TTYs and shell histories are visible to host logging and EDR.
+
+### Situational Awareness: Fast Commands Have Limits
+Quick native commands are lower-noise than dropping full enumeration binaries, but they are not invisible: process creation events record command lines, PowerShell logs can capture script blocks/module logging, and `whoami /priv`/`net` calls may be baselined. Results can also mislead:
+
+- `whoami /all` shows token privileges, but privilege names do not prove an exploit path (for example `SeImpersonatePrivilege` requires a usable impersonation target).
+- `Get-MpComputerStatus`/service queries show current antivirus state but not EDR network/kernel sensors or logging coverage; conversely a stopped service may be protected by tamper protection or restart automatically.
+- Kernel/version output determines potential exploit compatibility only after matching exact build, architecture, and patch level; public exploit repositories are noisy guidance, not proof of vulnerability.
+- Container/cloud metadata, AppArmor/SELinux, and egress restrictions can invalidate assumptions formed from a local shell.
+
+Record results as evidence with context (host, user, time, command) for reporting and cleanup.
+
+### File-Transfer Mechanics
+- **HTTP/HTTPS:** Plain Python `http.server` exposes directory listings and serves everything from the chosen directory; bind it to the expected interface and firewall it. Self-signed TLS protects confidentiality against passive observers but does not authenticate the server to the target, and tools may reject untrusted certificates (`curl -k`/PowerShell certificate callbacks are not validation). Prefer HTTPS with a trusted certificate or verify a SHA-256 hash after transfer for integrity.
+- **Bash `/dev/tcp` and base64:** `/dev/tcp` requires Bash built with networking support; parsing HTTP headers manually is brittle (chunked encoding, redirects, binary corruption with CRLF). Base64 is good for small scripts, but copy-paste size limits and shell escaping are error-prone; verify hashes.
+- **PowerShell:** `iwr`/`DownloadString` respect proxy settings and TLS validation, and script execution (`IEX`) is subject to AMSI and script-block logging. Use `-OutFile` for binaries, verify hash, and avoid `-enc` unless you accept the high detection profile. Constrained Language Mode and application control can block cmdlets entirely.
+- **certutil/bitsadmin:** `certutil -urlcache` creates cache artifacts and is heavily signaled; `bitsadmin` jobs appear in the BITS-Client operational log and persist beyond the shell session. Both are classic LOLBins whose value depends on the environment's logging, not on being "undetectable."
+- **SMB:** modern Windows defaults may block unauthenticated guest access and require signing; `impacket-smbserver` with SMB2 supports authenticated sessions, but SMB relay/coercion protections still apply. Outbound TCP 445 is often restricted at perimeters and should be blocked where not needed.
+- **Archives and encryption:** Piping `tar | openssl enc | nc` provides no transport authentication and no replay protection; if the stream is captured, password-based encryption must rely on a strong passphrase and modern KDF (`-pbkdf2`). Prefer TLS with certificate validation, SSH/SCP, or `age`/GPG with key-based encryption for bulk exfiltration, and avoid passing secrets on command lines where process listings/logs can capture them. Test decryption and archive integrity before relying on a one-shot transfer.
+
+### Telemetry & Hardening
+File transfer and shell activity produce multiple artifacts: process creation with URLs in command lines (Sysmon 1 / Security 4688 / EDR), network connections (Sysmon 3 / firewall logs), file creation in staging paths (Sysmon 11), PowerShell script-block/module logs (4104/4103), BITS/certutil logs, and Linux auditd/process accounting/shell history if enabled. Blocking outbound SMB and restricting egress protocols reduces common channels, while application control and AMSI raise the cost of executing downloaded tooling. The best defensive improvement is usually centralized, correlated logging — individual events are noisy and easy to evade; baselining allowed admin activity and alerting on rare parent/child/URL combinations is more durable.
+
+---
+
+## 6. Defensive Detection & Hardening
 
 - **Sysmon Event ID `1`:** Alert on `certutil`, `bitsadmin`, `mshta`, `curl`, and `powershell` spawned with outbound URL flags or encoded commands (`-enc`/`-e`).
 - **Sysmon Event ID `11`:** Monitor executable/script creation inside staging directories (`C:\Users\Public`, `C:\Windows\Temp`, `/tmp`, `/dev/shm`).
 - **Network Egress:** Block outbound TCP `445` at perimeter firewalls to prevent SMB exfiltration and accidental Net-NTLMv2 coercion.
+- **Linux:** Monitor `auditd` execve/connect events, suspicious `/tmp` execution, and shell history where appropriate; restrict outbound egress from servers.
 
 ---
 
@@ -176,4 +205,5 @@ Native signed OS binaries reduce disk-drop artifacts, though modern EDRs aggress
 
 - LOLBAS Project — [Living Off The Land Binaries, Scripts and Libraries](https://lolbas-project.github.io/)
 - GTFOBins — [Unix Binaries Security Bypass Catalog](https://gtfobins.github.io/)
+- Microsoft Learn — [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
 - MITRE ATT&CK — [T1105: Ingress Tool Transfer](https://attack.mitre.org/techniques/T1105/) & [T1059: Command and Scripting Interpreter](https://attack.mitre.org/techniques/T1059/)

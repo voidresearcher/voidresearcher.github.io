@@ -119,12 +119,46 @@ Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\D
 
 ---
 
-## 5. Defensive Priorities & References
+## 5. Mechanics, Limits & Validation Notes
 
-- Enable **Microsoft Vulnerable Driver Blocklist** and **HVCI (Memory Integrity)** to blunt BYOVD.
-- Collect **Sysmon Events `1, 6, 7, 8, 10, 11, 13`** alongside **PowerShell Script Block Logging (`4104`)** and **Windows `7045`**.
-- Prioritize **structural memory invariants** (`MEM_PRIVATE` executable pages, VAD mismatches, unbacked return addresses) over brittle static signatures.
+### User-mode hooking and syscall evasion
+EDR user-mode hooks usually alter the prologue of selected `ntdll.dll` `Nt*`/`Zw*` stubs so calls are inspected before executing `syscall`. Direct and indirect syscalls avoid those *user-mode* hooks, but they still enter the same kernel service and remain subject to kernel callbacks, minifilters, Object Manager callbacks, and `ETW-Ti`. Indirect syscalls place the `syscall` instruction inside `ntdll.dll` and can satisfy checks that only verify the instruction pointer, while call-stack inspection, return-address heuristics, and kernel-side telemetry may still expose the difference. Success is product-, version-, and policy-dependent.
+
+- **System Service Numbers are build-specific.** Dynamic resolution reads the SSN from an unhooked stub; hard-coded SSNs or stale neighbor offsets break across Windows updates and can call the wrong service.
+- **Unhooking is local and observable.** Mapping a clean `ntdll.dll` copy from disk or `\KnownDlls` restores only that process's stubs. The mapping, section permissions, and `RX → RW → RX` transitions (`NtProtectVirtualMemory`) can themselves be telemetry.
+- **Syscall evasion is not kernel evasion.** Kernel callbacks and protected ETW providers remain active regardless of user-mode stub modifications.
+
+### AMSI, ETW and script visibility
+- **AMSI is opt-in by the host process.** Scripting engines and .NET loaders submit buffers to the installed AMSI provider, while arbitrary native PE code is not automatically scanned. Patching `amsi.dll` or returning a clean result blinds that process, but the tampering, suspicious module state, and script-block logging (`4104`) are separate signals.
+- **ETW is provider-based.** Patching `EtwEventWrite` or disabling a provider can suppress particular user-mode events in one process, but does not silence kernel callbacks, minifilters, or `ETW-Ti` (consumed by PPL-protected anti-malware). Forwarding logs off-host preserves evidence even if an endpoint is impaired.
+
+### Injection artifacts and limitations
+| Technique | Requirement / Constraint | Why a Single Indicator Is Not Proof |
+|---|---|---|
+| **Reflective DLL injection** | Code must self-map and resolve imports/relocations; executable private memory must be usable | Mapped modules can hide from `PEB->Ldr`, but private executable pages and call-stack origins remain; legitimate JIT/CLR memory can look similar without tuning |
+| **Process hollowing** | Suspended target, compatible image layout, and ability to unmap/replace image sections | Image-backed vs private VAD transitions are strong, but only occur on specific hollowing variants; parent/child timing and unmapped-image telemetry add context |
+| **APC injection** | Target thread must be alertable or be queued before thread start (Early Bird) | Cross-process allocation and remote thread/APC queueing generate handle and memory telemetry; alertable waits are normal in some applications |
+| **DLL hijacking / side-loading** | Writable directory in the search path and a trusted host that loads the name | Unsigned image loads from user-writable paths are suspicious but can be legitimate updater/plugin behavior |
+
+Object access, allocation protection, thread creation, image loads, and process lineage should be correlated. Attack techniques also depend on privileges (for example, `SeDebugPrivilege` or same-user access) and are affected by Protected Process Light, process mitigation policies, WDAC, and LSASS protections.
+
+### BYOVD boundaries
+Loading a driver requires appropriate privilege and a driver that passes code-integrity policy. HVCI enforces kernel code integrity in VTL1 and blocks known vulnerable drivers through the Microsoft vulnerable-driver blocklist when policy/updates are applied, but it is not a complete defense against validly signed drivers with data-only bugs or unknown IOCTL flaws. Effective controls combine HVCI, WDAC/blocklist policy, least privilege, driver-load telemetry (`7045`, Sysmon `6`, code-integrity events), and timely updates; test on the target OS build and policy because blocklist availability and enforcement vary.
+
+### Measurement discipline
+There is no universal "EDR bypass." Record the OS build, EDR product/version and policy, test procedure, and observed events; a technique that avoids one sensor may still be caught by another layer. Use isolated, authorized lab systems, and treat operational security as risk reduction—not invisibility.
+
+---
+
+## 6. Defensive Priorities & References
+
+- Enable **Microsoft Vulnerable Driver Blocklist** and **HVCI (Memory Integrity)** to blunt BYOVD, and keep blocklist/OS updates current.
+- Collect **Sysmon Events `1, 3, 6, 7, 8, 10, 11, 13, 19–21`** alongside **PowerShell Script Block Logging (`4104`)**, **Windows `7045`**, and **directory/service auditing** where applicable.
+- Prioritize **structural memory invariants** (`MEM_PRIVATE` executable pages, VAD mismatches, unbacked return addresses) over brittle static signatures, and forward telemetry off-host.
 
 - Microsoft Learn — [Antimalware Scan Interface (AMSI)](https://learn.microsoft.com/en-us/windows/win32/amsi/antimalware-scan-interface-portal)
 - Microsoft Learn — [Hypervisor-Protected Code Integrity (HVCI)](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement)
+- Microsoft Learn — [Event Tracing for Windows (ETW)](https://learn.microsoft.com/en-us/windows/win32/etw/event-tracing-portal)
+- Microsoft Learn — [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
+- Microsoft Learn — [Microsoft Vulnerable Driver Blocklist](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules)
 - MITRE ATT&CK — [T1055: Process Injection](https://attack.mitre.org/techniques/T1055/) & [T1562.001: Impair Defenses](https://attack.mitre.org/techniques/T1562/001/)

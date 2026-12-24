@@ -65,7 +65,14 @@ SMB (`Server Message Block`) handles file/printer sharing, named pipes (`IPC$`, 
 
 ### Why SMB Signing Matters
 
-SMB signing attaches a cryptographic HMAC/AES signature to every SMB packet so an attacker cannot modify or relay packets in transit. When **SMB signing is disabled** (common default on Windows workstations and some member servers), attackers can execute **NTLM Relay** attacks (`Responder` + `impacket-ntlmrelayx`).
+SMB signing attaches a cryptographic signature to SMB packets so an attacker cannot modify or relay them in transit. Whether signing is required depends on OS version, SKU, and role — it is not simply "off on workstations, on for servers." As of current Microsoft defaults:
+
+- **Windows 11 24H2 Enterprise, Pro, and Education:** SMB signing is required by default for both inbound and outbound connections.
+- **Windows 11 24H2 Home:** signing is not required by default for either direction.
+- **Windows Server 2025:** outbound SMB signing is required by default; inbound signing is not required by default.
+- Older Windows client and server versions may have different defaults (historically signing was often enabled but not required on many systems).
+
+When SMB signing is not required, an attacker who can coerce or intercept NTLM authentication can execute **NTLM Relay** attacks (`Responder` + `impacket-ntlmrelayx`). Always verify the actual `signing:True/False` and `signing_required` output rather than assuming a version's default; and note that SMB signing protects SMB specifically, not other relay targets such as LDAP or HTTP. Standalone hosts without a domain may still enforce signing locally for SMB; domain policy can override defaults.
 
 ### Complete SMB Enumeration Workflow (`NetExec`, `smbclient`, `enum4linux-ng`)
 
@@ -101,7 +108,7 @@ gpp-decrypt "<CPASSWORD_BASE64>"
 
 **Why `gpp-decrypt` works:** Microsoft published the static 32-byte AES-256 key used to encrypt `cpassword` values inside `Groups.xml` on MSDN. Even though MS14-025 stopped new creation, legacy XML files left inside `SYSVOL` remain trivially decryptable.
 
-**Defense:** Disable SMBv1, **enforce SMB signing** across all servers and workstations, set `RestrictAnonymous = 1/2`, and audit `SYSVOL` for legacy GPP XML credentials.
+**Defense:** Disable SMBv1, **require SMB signing** across servers and clients (check inbound and outbound separately, especially on Server 2025 and older clients), set `RestrictAnonymous = 1/2`, and audit `SYSVOL` for legacy GPP XML credentials.
 
 ---
 
@@ -236,9 +243,31 @@ cp /bin/bash /mnt/nfs/rootshell && sudo chmod +s /mnt/nfs/rootshell
 
 ---
 
+## 8. Mechanics, Limits & Defensive Telemetry
+
+### FTP
+FTP's data connection differs by mode: **active** mode has the server connect back to a client-specified port (often blocked by client firewalls/NAT), while **passive** mode has the client connect to a server-advertised high port. The classic FTP bounce arises when the server permits `PORT` commands to arbitrary hosts (disabled in modern servers but worth testing in labs). FTP credentials, commands, and data are cleartext unless TLS is used; FTPS has explicit (AUTH TLS on port 21) and implicit (port 990) variants. Anonymous access should be verified read-only/write separately, and writable directories only matter if reachable by another service or user. FTP logs (commands, usernames, source IP) are often the primary detection source.
+
+### SMB and NTLM Relay
+SMBv1 is legacy and should be disabled; SMB2/3 supports signing and encryption, and dialect negotiation determines available features. Null sessions and guest access are restricted by modern Windows defaults (`RestrictAnonymous`, `Guest` disabled), so apparent failures may reflect policy rather than network blockage. SMB signing status reported by tools (`signing:True` vs `signing_required:True`) is not the same thing: a server may support signing without requiring it. Relay success also depends on the target accepting NTLM, the relayed identity's privileges, and whether SMB signing/EPA is required. SYSVOL `Groups.xml` `cpassword` values use a published static AES key; MS14-025 prevented creation via GPP but did not remove existing files, and they may still exist in legacy domains. SMB traffic can also be coerced via other services (`xp_dirtree`, printer coercion, etc.), so outbound SMB controls are important.
+
+### SNMP, Email, Remote Access, and Databases
+- **SNMP:** v1/v2c community strings are cleartext and act as shared passwords; restrict OIDs and allowed managers. v3 `authPriv` provides authentication and encryption, but misconfigured v3 users with weak auth/priv passwords remain testable. MIB data depends on device/vendor; command-line leakage is common on Windows/Linux hosts.
+- **SMTP/POP3/IMAP:** `VRFY`/`EXPN` and `RCPT` responses vary by server and are often disabled; username enumeration results are probabilistic. Open relay tests should use only your own test addresses and respect authorization. STARTTLS/implicit TLS and SPF/DKIM/DMARC are separate from mailbox authentication; IMAP/POP credentials may work over cleartext or TLS depending on server policy.
+- **RDP/WinRM:** NLA uses CredSSP, which performs authentication before session creation and can expose NTLM information during negotiation (`rdp-ntlm-info`). Pass-the-hash over RDP requires Restricted Admin mode on the target (`DisableRestrictedAdmin = 0`), and Restricted Admin itself changes credential exposure on the target. WinRM authentication and authorization depend on listeners, service configuration, and Group Policy (Allow/Deny); `evil-winrm` is convenient but generates PowerShell/WinRM logs and AMSI visibility. Logon Type 10 (RemoteInteractive) and 3 (Network) help distinguish RDP from SMB/WinRM, but types can vary by protocol path.
+- **MSSQL:** Windows authentication uses the login's token; `EXECUTE AS` impersonation requires the right permission. `xp_cmdshell` must be enabled and requires sysadmin (or equivalent); linked servers can forward authentication (including to other SQL instances) depending on link login mappings and impersonation settings. `xp_dirtree`/UNC paths generate outbound SMB authentication from the SQL service account, enabling Net-NTLMv2 capture when egress allows it. SQL Server error/log and process telemetry can reveal these actions.
+- **MySQL/PostgreSQL:** MySQL `LOAD_FILE`/`INTO OUTFILE` require `FILE` privilege and `secure_file_priv` constraints; writing a webshell additionally requires a webroot path and execution permissions. PostgreSQL `COPY ... FROM PROGRAM` requires superuser or membership in `pg_execute_server_program` (and `COPY TO/FROM` file requires `pg_read_server_files`/`pg_write_server_files` on modern versions). Default `postgres` superuser access is a configuration failure, not a protocol flaw.
+- **NFS:** NFSv3 commonly uses `AUTH_SYS`/UID mapping, so client-supplied UIDs are trusted according to export rules; `root_squash` maps UID 0 to `nobody`, while `no_root_squash` preserves root ownership on exported files. NFSv4 with Kerberos (`sec=krb5/krb5i/krb5p`) changes the trust model. Export restrictions by IP can be spoofed or bypassed on flat networks; firewall and strong authentication matter.
+
+### Defensive Telemetry
+Protocol logs are protocol-specific: FTP command logs, SMB access/audit logs and `4624`/`5140` events, SNMP device logs, mail server logs, RDP/WinRM operational logs, and database audit/error logs. Watch for credential stuffing/spraying patterns, unusual service-account logons, outbound SMB from database/web servers, new database logins from unexpected hosts, and configuration changes enabling risky features (`xp_cmdshell`, `COPY PROGRAM` use, anonymous FTP). Correlation with network flow and endpoint process telemetry catches post-exploitation even when protocol logs are sparse.
+
+---
+
 ## References
 
 - Microsoft Learn — [Overview of SMB Signing (`[MS-SMB2]`)](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing)
 - Microsoft Security Bulletin — [MS14-025: Vulnerability in Group Policy Preferences](https://learn.microsoft.com/en-us/security-updates/securitybulletins/2014/ms14-025)
 - NetExec Documentation — [Official `nxc` Wiki](https://www.netexec.wiki/)
 - MITRE ATT&CK — [T1135: Network Share Discovery](https://attack.mitre.org/techniques/T1135/) & [T1021: Remote Services](https://attack.mitre.org/techniques/T1021/)
+- Microsoft Learn — [Remote Credential Guard (and Restricted Admin mode comparison)](https://learn.microsoft.com/en-us/windows/security/identity-protection/remote-credential-guard)
