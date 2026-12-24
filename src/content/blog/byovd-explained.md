@@ -39,9 +39,21 @@ To load code at Ring 0, Windows requires a signed kernel driver. The signature h
 
 So attacker-written code can’t just walk in. But legitimate drivers can. And some of those legitimate drivers have problems.
 
-Drivers expose functionality to user-mode applications through an interface called IOCTL — Input/Output Control. It’s the communication channel between user land and a running driver. You send a request, the driver processes it, you get a result.
+Drivers expose functionality to user-mode applications through **`IRP_MJ_DEVICE_CONTROL`** using 32-bit **IOCTL (Input/Output Control)** codes built with the `CTL_CODE(DeviceType, Function, Method, Access)` macro:
 
-If a driver’s IOCTL handling is careless — if it lets caller-supplied data determine what memory gets read or written — then an attacker with that driver loaded has a working channel into kernel memory. No exploitation of Windows itself required.
+| Bit Field | Width | Purpose |
+|---|---|---|
+| `DeviceType` | 16 bits | Hardware/software device category (custom drivers use `0x8000`–`0xFFFF`) |
+| `Access` | 2 bits | Required handle rights (`FILE_ANY_ACCESS`, `FILE_READ_ACCESS`, `FILE_WRITE_ACCESS`) |
+| `Function` | 12 bits | Driver-defined operation ID (custom functions use `0x800`–`0xFFF`) |
+| `Method` | 2 bits | How the I/O Manager transfers buffers between Ring 3 and Ring 0 |
+
+The **`Method`** field determines where the biggest validation bugs live:
+- **`METHOD_BUFFERED` (0)**: I/O Manager allocates a non-paged kernel buffer (`Irp->AssociatedIrp.SystemBuffer`) and copies user input in/output safely.
+- **`METHOD_IN_DIRECT` (1) / `METHOD_OUT_DIRECT` (2)**: Locks user pages via a Memory Descriptor List (**MDL**) so the driver maps physical pages directly.
+- **`METHOD_NEITHER` (3)**: Passes **raw user-mode virtual pointers** (`Type3InputBuffer` / `Irp->UserBuffer`) straight to the driver. If the driver fails to call `ProbeForRead` / `ProbeForWrite` inside a `__try/__except` block—or trusts caller-supplied physical/virtual addresses—Ring 3 gains an instant arbitrary kernel read/write primitive.
+
+Notice also **`FILE_ANY_ACCESS`**: if the driver's device object DACL allows standard users (instead of `SYSTEM`/Administrators only), an unprivileged user can open `\\.\DeviceName` and send the IOCTL without even needing admin rights.
 
 Common vulnerable driver primitives exposed via `IRP_MJ_DEVICE_CONTROL` include:
 - **Arbitrary physical/virtual memory R/W** (`MmMapIoSpace`, `MmCopyVirtualMemory`, or unchecked pointers under `METHOD_NEITHER`).
@@ -82,11 +94,27 @@ The driver is a tool. A signed, vendor-approved crowbar.
 
 ## Where It Actually Breaks the EDR
 
-Kernel callbacks are implemented as arrays of function pointers. When the kernel fires a “process created” event, it walks the array and calls each registered function in order. Security tools register their detection routines into this array.
+Kernel callbacks are stored inside fixed-size, non-exported arrays inside `ntoskrnl.exe`—for example, **`PspCreateProcessNotifyRoutine[64]`**, **`PspCreateThreadNotifyRoutine[64]`**, and **`PspLoadImageNotifyRoutine[64]`**.
 
-The array lives in kernel memory. It’s data is Writable , if you have access.
+Each slot is **not** a raw function pointer. It is an **`EX_CALLBACK` (`EX_FAST_REF`)** referencing an **`EX_CALLBACK_ROUTINE_BLOCK`**:
 
-Remove an entry from the array and that function never gets called. The EDR never sees the process launch. No alert, no block, no log entry.
+```c
+PspCreateProcessNotifyRoutine[i]  (EX_FAST_REF — low 4 bits store ref count on x64)
+        │  mask with (~0xF)
+        ▼
+EX_CALLBACK_ROUTINE_BLOCK
+  ├── RundownProtect (EX_RUNDOWN_REF)
+  ├── Function       (PVOID — actual EDR driver callback address)
+  └── Context        (PVOID)
+```
+
+To locate and remove an EDR's callback using an arbitrary kernel R/W primitive from a vulnerable driver, attackers:
+1. Resolve `ntoskrnl.exe` base address (e.g., via `EnumDeviceDrivers` / `NtQuerySystemInformation(SystemModuleInformation)` from Medium+ IL).
+2. Disassemble forward from exported `PsSetCreateProcessNotifyRoutine` → `PspSetCreateProcessNotifyRoutine` to compute the RIP-relative address of `PspCreateProcessNotifyRoutine`.
+3. Walk each slot, mask off the low 4 reference-count bits (`slot & ~0xF`), read `CallbackBlock->Function`, and check which loaded kernel module's `[ImageBase, ImageBase + ImageSize)` range contains that address.
+4. Overwrite the slot with `0` (or unregister it via `PsSetCreateProcessNotifyRoutineEx(..., TRUE)`).
+
+*(Important stability nuance: **Kernel Patch Protection / PatchGuard** does **not** continuously protect every dynamic data object like `_EPROCESS.Protection`—making data-only PPL stripping popular for BYOVD—and historically triggers only on certain kernel code/table integrity invariants.)*
 
 > _If the callback never runs, the detection never exists._
 

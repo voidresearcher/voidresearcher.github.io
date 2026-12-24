@@ -90,15 +90,26 @@ Password Dumping ? . Let’s Run Mimikatz .
 
 ## How Mimikatz Actually Works — The Internals
 
-Mimikatz does not “hack” anything — it reads lsass memory.  
-The key insight: Credential structures are not encrypted on the heap by default (before Credential Guard). They sit in plaintext inside lsass memory — Mimikatz just knows where to look.
+Mimikatz does not “hack” anything — it reads `lsass.exe` memory and decrypts the cached credential blobs in-place using the session keys Windows itself keeps in `lsasrv.dll`.
+The key insight: even before Credential Guard, `LsaProtectMemory()` encrypts SSP buffers on the heap with symmetric 3DES/AES keys—but because those exact keys live inside the same user-mode address space (`lsasrv.dll`), anyone who can read `lsass.exe` memory recovers both the ciphertext and the key.
 
 
 Mimikatz Internals with Complete Attack plan.
 
-*   Flow: `privilege::debug` → SeDebugPrivilege → `OpenProcess(lsass)` with `PROCESS_VM_READ` → `ReadProcessMemory` → parse the in-memory structures of each auth DLL → extract credentials.
-*   Why `privilege::debug` is needed: lsass DACL blocks normal user access — SeDebugPrivilege bypasses the DACL check entirely.
-*   The credential structures are not encrypted on the heap — they sit in plaintext in lsass memory (before Credential Guard).
+### How `sekurlsa::logonpasswords` Finds and Decrypts Credentials
+
+Mimikatz does **not** use static hardcoded addresses for credentials—every Windows build shifts heap layouts and global offsets. Instead, `sekurlsa` works through four concrete steps:
+
+1. **Locate `lsasrv.dll` inside `lsass.exe`**: Enumerates loaded modules in `lsass.exe` to get the base address and size of `lsasrv.dll` (and SSP DLLs such as `kerberos.dll`, `wdigest.dll`, and `tspkg.dll`).
+2. **Pattern-scan `.text` for Build-Specific Signatures**: Scans `lsasrv.dll`'s code section for known byte sequences referencing two non-exported globals:
+   - `LogonSessionList` — a doubly-linked list of **`_KIWI_MSV1_0_LIST_*`** structures (one per active logon session, keyed by **LUID**).
+   - `LogonSessionListCount` — the number of active sessions.
+3. **Extract the In-Memory LSA Encryption Keys**: Even before Credential Guard, Windows calls **`LsaProtectMemory()`** to encrypt sensitive credential buffers on the `lsass.exe` heap using symmetric **3DES-CBC** or **AES-256-CFB** keys stored right inside `lsasrv.dll`'s data section (`h3DesKey`, `hAesKey`, and `InitializationVector`). Mimikatz locates those key structures via pattern matching and copies the key material straight out of `lsass.exe`.
+4. **Walk & Decrypt Each SSP Structure**: For every LUID entry in `LogonSessionList`, Mimikatz follows pointers into `msv1_0.dll`, `kerberos.dll`, and `wdigest.dll`, reads the encrypted credential blob, decrypts it locally using the extracted `h3DesKey`/`hAesKey` + IV, and prints the resulting NTLM hash, Kerberos ticket/key, or cleartext password.
+
+* **Flow**: `privilege::debug` (`SeDebugPrivilege`) → `OpenProcess(lsass, PROCESS_VM_READ)` → `ReadProcessMemory` → signature-scan `lsasrv.dll` → extract `h3DesKey`/`hAesKey` + `LogonSessionList` → decrypt SSP blobs locally.
+* **Why `privilege::debug` is needed**: `lsass.exe`'s DACL blocks standard administrators; `SeDebugPrivilege` instructs the kernel's Security Reference Monitor to bypass the DACL check on non-PPL processes.
+* **Why Credential Guard breaks this**: With Credential Guard enabled, `LsaProtectMemory` no longer holds the master key in `lsasrv.dll` (VTL0). Secrets are isolated inside **`lsaiso.exe` in VTL1**, protected by the hypervisor.
 
 ## Why Mimikatz Fails In Modern Systems
 

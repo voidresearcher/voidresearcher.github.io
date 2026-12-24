@@ -129,20 +129,32 @@ That 0x10001234 is ImageBase (0x10000000) + offset_of_variable (0x1234). It's bu
 
 Now ASLR (Address Space Layout Randomization) — a security feature — loads the DLL at a random address. Say 0x7FF840000000. Now that hardcoded 0x10001234 points to completely wrong memory. The DLL would crash instantly.
 
-The .reloc section inside the DLL contains a list of every single place where a hardcoded address exists. The loader reads this list and patches each address:
+The `.reloc` section (`IMAGE_DIRECTORY_ENTRY_BASERELOC`) consists of contiguous **`IMAGE_BASE_RELOCATION`** blocks covering one 4 KB page each:
 
 ```c
-delta = actual_load_address - preferred_ImageBase
-      = 0x7FF840000000  -  0x10000000
-      = 0x7FF830000000
+typedef struct _IMAGE_BASE_RELOCATION {
+    DWORD VirtualAddress; // Base RVA of the 4 KB page
+    DWORD SizeOfBlock;    // Header (8 bytes) + array of WORD entries
+} IMAGE_BASE_RELOCATION;
 ```
 
-```text
-For every hardcoded address:
-    *address += delta
+```c
+ULONG_PTR delta = actual_load_address - nt->OptionalHeader.ImageBase;
+while (block->SizeOfBlock > 0) {
+    DWORD count = (block->SizeOfBlock - sizeof(IMAGE_BASE_RELOCATION)) / sizeof(WORD);
+    WORD *entry = (WORD *)(block + 1);
+    for (DWORD i = 0; i < count; i++) {
+        WORD type = entry[i] >> 12;          // Upper 4 bits
+        WORD offset = entry[i] & 0x0FFF;     // Lower 12 bits (offset inside page)
+        if (type == IMAGE_REL_BASED_DIR64) { // 0xA on x64
+            *(ULONG_PTR *)(actual_load_address + block->VirtualAddress + offset) += delta;
+        }
+    }
+    block = (IMAGE_BASE_RELOCATION *)((BYTE *)block + block->SizeOfBlock);
+}
 ```
 
-After this, every pointer in the DLL points to the right place. The blueprint coordinates are corrected.
+Every `IMAGE_REL_BASED_DIR64` (`0xA`) pointer on x64 (or `IMAGE_REL_BASED_HIGHLOW`, `0x3`, on x86) is shifted by `delta`, while `IMAGE_REL_BASED_ABSOLUTE` (`0x0`) entries are skipped as alignment padding. After this loop finishes, every absolute pointer inside the DLL points to its true runtime address.
 
 **4. Resolves the Import Address Table (IAT)**
 

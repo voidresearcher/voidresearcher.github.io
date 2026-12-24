@@ -390,13 +390,23 @@ The challenge is not the user's password or password hash. Its purpose is to mak
 
 After receiving the challenge, the client calculates a response using secret material derived from the user's credentials. In a typical NTLMv2 exchange, the client uses the NT password hash as an input to derive an NTLMv2 key, then calculates a proof that incorporates the server challenge and additional client and target data.
 
-At a conceptual level, the NTLMv2 calculation involves:
+#### Exact NTLMv2 Cryptographic Derivation (`MS-NLMP`)
 
-1. **Derive the NT password hash** — Windows derives the NT hash from the password. This hash is credential-related secret material, not a plaintext password.
-2. **Derive the NTLMv2 key** — The NT hash is combined cryptographically with the user's identity information, including the username and domain, to derive the NTLMv2 key.
-3. **Create the response data** — The client generates a client challenge and includes data such as a timestamp and target information in the NTLMv2 response blob.
-4. **Calculate the proof** — A keyed hash calculation binds the response to the server challenge and the response data.
-5. **Send the authentication message** — The client sends an AUTHENTICATE_MESSAGE containing the account identity fields and response material. Depending on the negotiated options, it may also include session-key-related data and other fields.
+Under Microsoft's `MS-NLMP` specification, NTLMv2 derives the challenge response deterministically from the user's NT hash without ever sending the hash itself on the wire:
+
+```text
+1. NT_Hash       = MD4(UTF-16LE(Password))
+2. ResponseKeyNT = HMAC_MD5(NT_Hash, UTF-16LE(UPPERCASE(UserName) + DomainName))
+3. temp          = RespType(0x01) || HiRespType(0x01) || Z(6) || TimeStamp(8)
+                   || ClientChallenge(8) || Z(4) || TargetInfo || Z(4)
+4. NTProofStr    = HMAC_MD5(ResponseKeyNT, ServerChallenge(8) || temp)
+5. NtChallengeResponse = NTProofStr || temp
+```
+
+This exact construction explains **two critical offensive realities**:
+- **Why offline cracking works (Responder / `Hashcat -m 5600`)**: An attacker who captures `ServerChallenge`, `UserName`, `DomainName`, `NTProofStr`, and `temp` has every input except `NT_Hash`. Cracking simply recomputes steps 1–4 for each candidate password until the computed 16-byte `NTProofStr` matches.
+- **Why Pass-the-Hash works**: Step 2 consumes `NT_Hash` directly—never the plaintext password. Any process possessing the 16-byte `NT_Hash` can compute a valid `AUTHENTICATE_MESSAGE` identically to a legitimate client.
+- **Why NTLM Relay works (and when signing/EPA stops it)**: Because `NTProofStr` authenticates the `ServerChallenge` but does **not** sign subsequent application traffic or bind to the TLS server certificate by default, a man-in-the-middle can forward `NEGOTIATE → CHALLENGE → AUTHENTICATE` straight to a second server (`SMB`, `LDAP`, `AD CS HTTP`). Enforcing **SMB/LDAP Signing** (which uses `SessionBaseKey = HMAC_MD5(ResponseKeyNT, NTProofStr)` to MAC every frame) or **Extended Protection for Authentication (EPA / Channel Binding Tokens)** embeds the TLS certificate hash inside `TargetInfo` (`MsvAvChannelBindings`), cryptographically breaking relay.
 
 A simplified representation is:
 

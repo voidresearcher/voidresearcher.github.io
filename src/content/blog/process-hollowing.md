@@ -55,6 +55,14 @@ Writing payload sections at file offsets rather than virtual offsets is the sing
 
 ## Hollowing vs. Classic Process Injection
 
+| Dimension | Classic Injection (`VirtualAllocEx` + `CreateRemoteThread`) | Process Hollowing (`CREATE_SUSPENDED` + `NtUnmapViewOfSection`) |
+|---|---|---|
+| Target process lifecycle | Injects into an **already running** process after `ntdll` and EDR user-mode hooks initialize | Spawns a **brand-new suspended** process before any user-mode instruction or `DllMain` runs |
+| Original image mapping | Left intact (`MEM_IMAGE` stays mapped and executing) | Unmapped via `NtUnmapViewOfSection` and replaced at the base address |
+| Primary VAD anomaly | Extra `MEM_PRIVATE` RX/RWX region alongside legitimate modules | Executable's **own base address** flips `MEM_IMAGE -> MEM_FREE -> MEM_PRIVATE` |
+| Loader state (`PEB->Ldr`) | Legitimate modules are populated; injected code has no `LDR_DATA_TABLE_ENTRY` | Main image entry is missing/inconsistent because `LdrInitializeThunk` never ran |
+| Execution redirection | New remote thread (`NtCreateThreadEx`) | Modifies suspended main thread's `RCX` (`SetThreadContext`) before `ResumeThread` |
+
 
 ## The Seven Steps: Mechanism and Internals
 
@@ -114,9 +122,24 @@ Headers first. Write the DOS header, NT headers, and section headers at the base
 
 Sections at virtual offsets. For each section: write raw data to `AllocatedBase + SectionHeader.VirtualAddress`. Sections smaller than `VirtualSize` leave zeroed padding — expected behavior. Sections that exceed `SizeOfRawData` boundaries require boundary checking to avoid clobbering adjacent sections.
 
-Relocation handling is where most implementations fail silently. If `VirtualAllocEx` returns a different address than the payload's preferred `ImageBase` — because that range is unavailable — every absolute address in the payload is wrong by `ActualBase - PreferredBase`. The `.reloc` section exists precisely for this: walk the Base Relocation Table, compute the delta, patch each referenced address before resuming.
+Relocation handling is where most implementations fail silently. If `VirtualAllocEx` returns a different address than the payload's preferred `ImageBase` (`delta = ActualBase - PreferredBase`), every hardcoded absolute address inside the PE is wrong by `delta`.
 
-If the payload was compiled with `/FIXED` or had its relocation table stripped by the packer, and the base differs, the process crashes on the first absolute reference. This is not an edge case — it's one of the most common failure modes in real-world hollowing.
+The `.reloc` section (`IMAGE_DIRECTORY_ENTRY_BASERELOC`) contains a sequence of variable-length **`IMAGE_BASE_RELOCATION`** blocks:
+
+```c
+typedef struct _IMAGE_BASE_RELOCATION {
+    DWORD VirtualAddress; // Page RVA to patch (added to ActualBase)
+    DWORD SizeOfBlock;    // Total block bytes including this 8-byte header
+    // Followed by WORD TypeOffset[(SizeOfBlock - 8) / 2]
+} IMAGE_BASE_RELOCATION;
+```
+
+For each 16-bit `TypeOffset` entry, the **upper 4 bits** specify the relocation type and the **lower 12 bits** specify the offset within the 4 KB page:
+- **`IMAGE_REL_BASED_DIR64` (`0xA`)** (x64): Add 64-bit `delta` to `*(ULONGLONG*)(ActualBase + block->VirtualAddress + (entry & 0x0FFF))`.
+- **`IMAGE_REL_BASED_HIGHLOW` (`0x3`)** (x86): Add 32-bit `delta` to `*(DWORD*)(...)`.
+- **`IMAGE_REL_BASED_ABSOLUTE` (`0x0`)**: Alignment padding — skip.
+
+If the payload was compiled with `/FIXED` or had its relocation table stripped by a packer, and `ActualBase != PreferredBase`, the process crashes on the first absolute memory reference. This is not an edge case — it's one of the most common failure modes in real-world hollowing.
 
 ### Step 5 — SetThreadContext: Redirecting Execution
 
@@ -145,7 +168,24 @@ What this step does _not_ fix: the loader list inconsistency. No `LDR_DATA_TABLE
 The sequence is complete. The process has the right name, the right token, and the wrong code.
 
 
-visualize the flow
+```text
+CreateProcessW(CREATE_SUSPENDED)
+        |   [VAD: MEM_IMAGE at ImageBase, SuspendCount = 1]
+        v
+NtQueryInformationProcess -> ReadProcessMemory(PEB + 0x10)
+        |   [Retrieve original ImageBaseAddress]
+        v
+NtUnmapViewOfSection(hProcess, ImageBaseAddress)
+        |   [VAD: MEM_IMAGE -> MEM_FREE]
+        v
+VirtualAllocEx + WriteProcessMemory (headers, sections, .reloc fixups)
+        |   [VAD: MEM_FREE -> MEM_PRIVATE]
+        v
+GetThreadContext / Patch RCX / SetThreadContext
+        |   [Redirect RtlUserThreadStart argument to payload EntryPoint]
+        v
+WriteProcessMemory(PEB + 0x10, ActualBase) -> ResumeThread()
+```
 
 ## Broken Invariants: The Real Story
 

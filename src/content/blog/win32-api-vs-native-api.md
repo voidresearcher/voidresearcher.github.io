@@ -47,14 +47,18 @@ Win32 is the public face — polished and friendly. It is also the first place E
 
 Key DLL: `Ntdll.dll`
 
-Below Win32 sits the Native API — a largely undocumented set of functions that represent the true interface between user mode and the kernel. Every Win32 call eventually resolves to one of these.
+Below Win32 sits the Native API — a largely undocumented set of functions exported by `ntdll.dll` that represent the true user-mode interface to the kernel. Every Win32 call eventually translates its parameters and dispatches into a Native API equivalent:
 
-- `OpenProcess()` — get a handle to another process
-- `VirtualAllocEx()` — allocate memory in another process
-- `WriteProcessMemory()` — write into another process's memory
-- `CreateRemoteThread()` — create a thread in another process
-- `ReadFile()` — read from a file
-- `RegOpenKey()` — open a registry key
+| Win32 Wrapper (`kernel32.dll` / `advapi32.dll`) | Native API (`ntdll.dll`) | Kernel Purpose |
+|---|---|---|
+| `OpenProcess()` | `NtOpenProcess()` | Open a handle to a target `_EPROCESS` after DACL/PPL checks |
+| `VirtualAllocEx()` | `NtAllocateVirtualMemory()` | Reserve or commit VAD regions in a target virtual address space |
+| `WriteProcessMemory()` | `NtWriteVirtualMemory()` | Copy bytes across process address spaces via `MmCopyVirtualMemory` |
+| `CreateRemoteThread()` | `NtCreateThreadEx()` | Allocate a kernel `_ETHREAD` and initialize its user-mode trap frame |
+| `ReadFile()` | `NtReadFile()` | Build an I/O Request Packet (IRP) targeting a file object |
+| `RegOpenKeyExW()` | `NtOpenKey()` | Resolve a registry path via the Configuration Manager (CM) |
+
+*(Note: `ntdll.dll` also exports `Zw*` aliases pointing to the exact same stub address in user mode; inside kernel mode, `Zw*` re-enters the system service dispatcher with `PreviousMode = KernelMode`, bypassing user-mode pointer probing.)*
 
 `Ntdll.dll` is loaded into every single Windows process without exception — SYSTEM processes, Session Manager, everything. There is no Windows process that runs without it.
 
@@ -76,7 +80,24 @@ NtReadFile:
   RET              ; when kernel returns, back to user mode
 ```
 
-That number in `EAX` is called the System Service Number (SSN). It's an index into a kernel-side lookup table called the SSDT (System Service Descriptor Table), which maps SSNs to their actual kernel function implementations.
+That number in `EAX` is called the System Service Number (SSN).
+
+#### What the CPU Actually Does During `SYSCALL` (x64)
+
+`SYSCALL` is a hardware instruction—not a software call. When it executes:
+1. **Saves user return state**: The CPU copies the next user-mode `RIP` into `RCX` (which is **why** the stub executed `MOV R10, RCX` first—otherwise the first Windows x64 ABI argument in `RCX` would be clobbered!) and copies `RFLAGS` into `R11`.
+2. **Loads kernel entry point**: The CPU loads `RIP` from the **`IA32_LSTAR` Model-Specific Register (MSR `0xC0000082`)**, which Windows initializes at boot to point to `ntoskrnl.exe!KiSystemCall64`.
+3. **Switches privilege ring**: `CS` and `SS` are loaded from `IA32_STAR`, dropping execution from **Ring 3 (`CPL=3`) to Ring 0 (`CPL=0`)** while masking selected `RFLAGS` bits via `IA32_FMASK`.
+
+#### How the SSDT (`KiServiceTable`) Resolves the SSN
+
+Inside `KiSystemCall64`, the kernel indexes `KeServiceDescriptorTable->ServiceTableBase` (`KiServiceTable`) using `EAX`. On 64-bit Windows, each SSDT entry is **not** a raw 8-byte pointer—it is a **32-bit signed integer** encoding `(offset << 4) | argument_count_on_stack`. The kernel computes the target handler as:
+
+```text
+HandlerAddress = KiServiceTableBase + (KiServiceTable[SSN] >> 4)
+```
+
+This keeps the table compact and position-independent relative to `KiServiceTableBase`. On 64-bit Windows, **Kernel Patch Protection (KPP / PatchGuard)** actively monitors `KiServiceTable` and `IA32_LSTAR`, bug-checking the system if a driver modifies them.
 
 One critical detail: the SSN for a given function is not constant. It changes between Windows versions and builds. This is exactly why offensive tools like SysWhispers must dynamically resolve the correct SSN at runtime rather than hardcoding it.
 

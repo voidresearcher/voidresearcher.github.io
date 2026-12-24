@@ -74,6 +74,12 @@ mov eax, dword ptr [ssn]  ; Dynamically resolved System Service Number
 jmp qword ptr [gadget]    ; Jump to legitimate "syscall; ret" inside ntdll.dll
 ```
 
+**How dynamic SSN resolution works internally (`Hell's Gate` → `Halo's Gate`):**
+Every unhooked `Zw*` / `Nt*` stub in `ntdll.dll` begins with the exact x64 byte sequence:
+`4C 8B D1 B8 <SSN_low> <SSN_high> 00 00` (`mov r10, rcx; mov eax, <SSN>`).
+- **Hell's Gate** parses `ntdll.dll`'s Export Directory and reads the 2-byte `<SSN>` directly at offset `+4` inside the stub.
+- **Halo's Gate / Tartarus Gate** handles stubs already overwritten with an EDR `JMP` (`0xE9`): because `Zw*` syscall stubs are ordered monotonically by SSN at **`32`-byte (`0x20`) intervals**, it walks neighboring stubs at `±32 * idx` bytes until finding an unhooked neighbor, reads `neighbor_SSN`, and adjusts by `∓idx`.
+
 > **Critical Reality:** Bypassing Ring 3 `ntdll.dll` hooks **does not** disable kernel callbacks (`PsSet*`, `ObRegisterCallbacks`) or **`ETW-Ti`**. Modern defenses increasingly rely on kernel call-stack walking rather than user-mode hooks alone.
 
 ### B. AMSI & ETW Telemetry

@@ -46,7 +46,11 @@ During standard Kerberos authentication, any authenticated domain user with a va
 
 1. Because the KDC does **not** verify whether the requesting user actually has permission to *use* the target service before issuing the ticket (authorization is enforced later by the target service using the embedded Privilege Attribute Certificate / PAC), **any domain user** can request a TGS for any SPN.
 2. Inside the `TGS-REP`, the service ticket's encrypted portion (`enc-part`) is encrypted using a **symmetric key derived from the service account's password hash**.
-3. The attacker extracts that ciphertext locally and tests candidate passwords offline: derive the candidate key, attempt decryption, and check whether the Kerberos ASN.1 structure/checksum validates.
+3. The attacker extracts that ciphertext locally and tests candidate passwords offline. Specifically, for **RC4-HMAC (`etype 23`, RFC 4757)**, the ticket's `enc-part` carries a 16-byte HMAC-MD5 `checksum` followed by the RC4-encrypted payload:
+   - Derive candidate `K = MD4(UTF-16LE(candidate_password))`
+   - Derive `K1 = HMAC_MD5(K, LE32(key_usage=2))` (TGS ticket encryption key usage)
+   - Derive `K3 = HMAC_MD5(K1, checksum)` and RC4-decrypt the ciphertext to get `plaintext`
+   - Verify `HMAC_MD5(K1, plaintext) == checksum`. A match proves the candidate password is correct with overwhelming certainty—with zero further interaction with the KDC.
 
 ![Kerberoasting flow diagram](/images/vault/pasted-image-20261022223512.png)
 

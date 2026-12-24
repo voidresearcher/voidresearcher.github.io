@@ -90,6 +90,8 @@ certipy-ad auth -pfx shadow.pfx -dc-ip <DC_IP>
 bloodyAD --host <DC_IP> -d corp.local -u '<USER>' -p '<PASS>' add genericAll 'DC=corp,DC=local' '<USER>'
 ```
 
+> **Why Shadow Credentials works without resetting the password:** Active Directory stores alternate asymmetric public keys (`KEYCREDENTIALLINK_BLOB` / X.509 certificate metadata) inside the target's `msDS-KeyCredentialLink` attribute for Windows Hello for Business. Writing an attacker-generated public key allows PKINIT authentication (`AS-REQ` signed with the private key). The KDC returns a TGT encrypted with a session key **plus** the account's NT hash encrypted inside `PAC_CREDENTIAL_INFO` (`UnPAC-the-Hash`), enabling offline extraction without modifying `unicodePwd` or disrupting the user.
+
 ---
 
 ## 3. Kerberos Delegation & `S4U` Abuse
@@ -110,6 +112,10 @@ impacket-getST -spn 'cifs/target.corp.local' -impersonate Administrator -dc-ip <
 export KRB5CCNAME=Administrator.ccache
 impacket-psexec -k -no-pass corp.local/Administrator@target.corp.local
 ```
+
+> **How `S4U2Self` + `S4U2Proxy` mints an `Administrator` ticket internally:**
+> 1. **`S4U2Self`**: `FAKEPC$` sends a `TGS-REQ` with `PA-FOR-USER` naming `Administrator` to itself. Because `FAKEPC$` holds a valid TGT and requests a ticket **for itself**, the KDC trusts it and returns a service ticket for `Administrator -> FAKEPC$` (including a signed PAC). *(In RBCD, the KDC issues this ticket even when `FAKEPC$` lacks `TRUSTED_TO_AUTH_FOR_DELEGATION`.)*
+> 2. **`S4U2Proxy`**: `FAKEPC$` embeds that `S4U2Self` ticket in `additional-tickets` and asks the KDC for `cifs/target.corp.local`. The KDC inspects **`TARGET$`**'s `msDS-AllowedToActOnBehalfOfOtherIdentity` security descriptor; seeing `FAKEPC$` allowed, it issues a real `Administrator -> cifs/target.corp.local` service ticket.
 
 ---
 
