@@ -5,10 +5,13 @@ import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import expressiveCode from 'astro-expressive-code';
 
-const BASE_PATH = '/hiddenlayers.github.io';
+const BASE_PATH = '/';
 
 /** Prefix root-relative links and images inside Markdown/MDX with Astro's base path. */
 function remarkPrefixBase() {
+  if (!BASE_PATH || BASE_PATH === '/') {
+    return () => {};
+  }
   /** @param {any} node */
   const visit = (node) => {
     if ((node.type === 'link' || node.type === 'image') && typeof node.url === 'string') {
@@ -29,7 +32,7 @@ function remarkPrefixBase() {
 }
 
 export default defineConfig({
-  site: 'https://nimesh-nakum.github.io',
+  site: 'https://voidresearcher.github.io',
   base: BASE_PATH,
   output: 'static',
   trailingSlash: 'always',

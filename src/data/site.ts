@@ -6,7 +6,7 @@ export const SITE = {
   shortTitle: 'Nimesh Nakum',
   description:
     'Technical write-ups, Windows internals research, Active Directory authentication mechanics, and offensive security tooling by Nimesh Nakum.',
-  url: 'https://nimesh-nakum.github.io',
+  url: 'https://voidresearcher.github.io',
   headline: 'Inside Systems.',
   headlineAccent: 'Engineering Tradecraft.',
   subheadline:
