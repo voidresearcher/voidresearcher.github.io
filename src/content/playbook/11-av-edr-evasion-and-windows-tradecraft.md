@@ -150,7 +150,209 @@ There is no universal "EDR bypass." Record the OS build, EDR product/version and
 
 ---
 
-## 6. Defensive Priorities & References
+## 6. Windows Internals for Detection Engineers
+
+### Memory, Images, and Process Objects
+
+Detection quality depends on understanding what the kernel and telemetry actually describe. Key objects and transitions:
+
+| Concept | What It Means | Telemetry / Detection Relevance |
+|---|---|---|
+| **Process (`EPROCESS`)** | Kernel object containing PID, parent, token, address space, protection, image path, handle table | Process creation events, parent spoofing (`CreateProcess` parent PID), protection level (PPL), token/integrity |
+| **Thread (`ETHREAD`)** | Scheduling entity with start address, stack, token context, alertable state | Remote thread creation, thread start address outside image, stack anomalies, APC dispatch |
+| **Virtual address space / VAD** | Recorded memory regions with type (`MEM_IMAGE`, `MEM_MAPPED`, `MEM_PRIVATE`) and protection | Hollowing (image→private), private executable memory (reflective loaders/JIT), unbacked executable pages |
+| **PEB / TEB** | User-mode process/thread environment; PEB includes loader lists (`PEB->Ldr`) | Mapped-but-unlinked modules, command line/environment tampering, debugging flags |
+| **Image section** | Section backed by a file on disk (`SEC_IMAGE`) | Image loads, unsigned/renamed drivers/DLLs, ModuleLoad telemetry, path/volume shadow copies |
+| **Handle table** | Process/thread/file/process handles and access rights | Handle duplication, LSASS access masks (`0x1010`, `0x1FFFFF`), protected process handle blocks |
+| **Token** | Security context (SID, groups, privileges, IL, session, logon type) | Token theft/impersonation, `SeDebugPrivilege` use, integrity-level changes, service SYSTEM context |
+| **Call stack / return addresses** | Kernel and user stack frames at syscall/API time | Unbacked return addresses, syscall origin outside `ntdll.dll`, stack spoofing indicators |
+| **Process mitigation policy** | CFG, CIG, ACG, CET/shadow stack, extension-point disable, load restrictions | Hardening posture; exploit/injection constraints; EDR/XDR posture telemetry |
+| **ETW / ETW-Ti** | Event providers in user and kernel modes, with ETW-Ti restricted to PPL consumers | Runtime events (image, network, script, WMI, kernel threat intelligence) |
+
+**Memory protections:** `PAGE_NOACCESS`, `PAGE_READONLY`, `PAGE_READWRITE`, `PAGE_EXECUTE_READ`, `PAGE_EXECUTE_READWRITE`, `PAGE_EXECUTE_WRITECOPY`, guard/no-cache modifiers. A process can legitimately allocate `RWX` memory (JIT engines, some old software), so a single `RWX` allocation is not proof of malice. Context—call stack, thread start address, module backing, and subsequent transfers of execution—matters.
+
+### Process Lineage and Command-Line Reality
+
+Windows exposes two process-creation paths: `CreateProcess*` (via `kernelbase/kernel32`, passing `STARTUPINFOEX` attributes) and native `NtCreateUserProcess`. Parent PID (`InheritedFromUniqueProcessId`) can be spoofed by reparenting or by launching via `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS`; command line is supplied by whoever calls the API and is not self-authenticating. Defenders should correlate:
+
+- `ParentProcessId` + `ParentImage` + timing (parent alive/dead)
+- User/Session/Integrity/Token of parent and child
+- Executable image hash/signature and path
+- Command-line arguments and environment block (where collected)
+- Network connection immediately following (Sysmon 3, proxy/firewall)
+- Script content (PowerShell 4104/4103, AMSI) and loaded modules/images (Sysmon 7)
+
+This is why process ancestry heuristics alone are brittle: attackers can choose parents, run from signed hosts, and inject into existing processes. Behavioral sequences and memory invariants are stronger.
+
+---
+
+## 7. Telemetry Map: Sysmon, Windows Events, AMSI, ETW & Defender
+
+### Sysmon Event Reference
+
+| Event ID | Name | Detection Use |
+|---|---|---|
+| 1 | ProcessCreate | Command line, parent, user, hash, integrity level |
+| 2 | FileCreateTime | Timestomping / file creation metadata changes |
+| 3 | NetworkConnect | Process → destination IP/port, protocol, initiated/reversed |
+| 4 | Sysmon service state changed | Service/config tampering |
+| 5 | ProcessTerminated | Process exit, abuse of short-lived processes |
+| 6 | DriverLoaded | BYOVD, vulnerable/unsigned drivers, driver path/hash |
+| 7 | ImageLoad | DLL/side-loading, unsigned/rare paths, signed-host loads |
+| 8 | CreateRemoteThread | Cross-process thread creation, remote call addresses |
+| 9 | RawAccessRead | Raw disk access (`\\.\PhysicalDrive`), credential/disk theft |
+| 10 | ProcessAccess | OpenProcess with sensitive access masks (LSASS, EDR) |
+| 11 | FileCreate | Dropped files, temp paths, suspicious names |
+| 12 | RegistryEvent (Create/Delete) | Run keys, services, COM/CLSID, security settings |
+| 13 | RegistryEvent (Value Set) | Registry persistence/config changes |
+| 14 | RegistryEvent (Rename) | Key/value rename techniques |
+| 15 | FileCreateStreamHash | Zone.Identifier/MOTW and ADS writes |
+| 16 | ServiceConfigurationChange | Sysmon config updates |
+| 17/18 | PipeEvent (Created/Connected) | Named pipe impersonation, PsExec, C2 pipes |
+| 19/20/21 | WmiEvent (Filter/Consumer/Binding) | WMI persistence and event subscription abuse |
+| 22 | DNSEvent | Process DNS queries, DGA/tunneling/c2 domain lookups |
+| 23 | FileDelete (archived) | Anti-forensics, deletion events |
+| 24 | ClipboardChange | Credential/data exfiltration via clipboard |
+| 25 | ProcessTampering | Image tampering/hollowing/process replacement indicators |
+| 26 | FileDeleteDetected | Deletion without archive |
+| 27/28/29 | FileBlockExecutable/Shredding/ExecutableDetected | Sysmon file blocking/executable writes |
+
+Install/update and verify Sysmon in an isolated lab:
+
+```powershell
+# Install (elevated), apply a tuned config from a trusted source, and verify
+.\Sysmon64.exe -accepteula -i .\sysmonconfig.xml
+.\Sysmon64.exe -c .\sysmonconfig.xml
+Get-Service Sysmon64
+Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -MaxEvents 20 |
+  Format-Table TimeCreated, Id, @{n='Message';e={$_.Message.Substring(0,[Math]::Min(220,$_.Message.Length))}} -Wrap
+```
+
+### Critical Windows Event IDs
+
+| Area | Event IDs / Logs | What to Look For |
+|---|---|---|
+| Process/Service | 4688, 4689, 7045 (System), 4697, 4698/4699/4700/4701/4702 | Command lines, service binary paths, scheduled task creation/change |
+| Logon/Auth | 4624, 4625, 4634, 4648, 4672, 4776, 4768, 4769, 4771 | Logon types, explicit creds, special privileges, NTLM/Kerberos failures/anomalies |
+| Account/Group | 4720, 4722–4726, 4728, 4732, 4756, 4781 | Account creation/password change/group membership changes |
+| Directory Service | 4662, 5136, 5137, 5141, 4928/4929 | DCSync/replication rights, object/ACL changes, replication events |
+| PowerShell | 4103 (module logging), 4104 (script block), 4105/4106 | Encoded/suspicious scripts, in-memory loaders, credential access |
+| Defender | 1116/1117, 1121/1122 (ASR), 5001, 5007 | Malware detections/actions, ASR block/audit, protection disabled/config changes |
+| System | 7034/7035/7036/7040/7045 | Service crashes, start/stop, service configuration |
+| SMB/Share | 5140, 5142, 5143, 5144, 5145 | Admin share access, suspicious files, lateral movement |
+| Terminal Services | 4624 type 10, 4778/4779, Microsoft-Windows-TerminalServices-* | RDP logons/reconnects/session behavior |
+| WMI | Microsoft-Windows-WMI-Activity/Operational (5857/5858/5860/5861) | WMI process creation/persistence queries |
+
+```powershell
+# Query examples for triage/detection development
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4688} -MaxEvents 5 |
+  Select-Object TimeCreated, Id, Message | Format-List
+
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104} -MaxEvents 5 |
+  ForEach-Object { $_.Message }
+
+wevtutil qe Security /q:"*[System[(EventID=4688)]]" /c:5 /f:text /rd:true
+Get-WinEvent -ListLog * | Where-Object { $_.LogName -match 'PowerShell|Sysmon|Defender|Sysmon|TerminalServices' } |
+  Select-Object LogName, RecordCount, IsEnabled
+```
+
+Ensure command-line auditing is enabled (`Audit Process Creation` and `Include command line in process creation events` via GPO/registry) and PowerShell logging is configured; otherwise 4688 often lacks arguments and 4104 may be absent.
+
+### ETW, Logging and Forensics Tooling
+
+```powershell
+# ETW providers and a short trace (lab)
+logman query providers | Select-String 'PowerShell|Threat-Intelligence|Win32k|Kernel-Process'
+logman create trace EngagementPS -p Microsoft-Windows-PowerShell 0xffffffffffffffff 0xff -o C:\Temp\ps.etl -ets
+# ... exercise the scenario ...
+logman stop EngagementPS -ets
+tracerpt C:\Temp\ps.etl -o C:\Temp\ps.xml -of XML
+
+# Defender status and policies
+Get-MpComputerStatus | Format-List
+Get-MpPreference | Select-Object ExclusionPath,ExclusionProcess,AttackSurfaceReductionRules_Ids,AttackSurfaceReductionRules_Actions | Format-List
+Get-MpThreatDetection
+Get-MpThreat
+```
+
+**ETW/AMSI limits:** ETW provider visibility depends on provider enablement, consumer permissions, and runtime state. AMSI scans buffers submitted by participating engines (PowerShell, .NET assembly load, JScript/VBScript) but not arbitrary native code. ETW-Ti is designed to be protected, yet adversarial tampering with user-mode ETW/AMSI is a separate detection signal via logging, module integrity, and behavior. Kernel telemetry and off-host forwarding remain important if an endpoint is impaired.
+
+### Detection Content & Tooling
+
+| Tool | Purpose | Example |
+|---|---|---|
+| **Atomic Red Team** | Reproducible adversary tests mapped to ATT&CK | `Invoke-AtomicTest T1059.001 -ShowDetailsBrief`; run/cleanup in isolated lab |
+| **MITRE Caldera** | Automated adversary emulation/blue-team exercises | Deploy per official docs; run abilities and collect endpoint telemetry |
+| **Mordor Security Datasets** | Pre-recorded event datasets for detection development | Download datasets; replay/query with SIEM |
+| **Sigma** | Vendor-neutral detection rule format | `sigma check rule.yml`; `sigma convert -t splunk rule.yml` |
+| **Chainsaw / Hayabusa** | Fast EVTX triage/search with Sigma-style rules | `chainsaw hunt evtx/ -s sigma/`; `hayabusa.exe csv-timeline -d evtx -o timeline.csv` |
+| **Velociraptor** | Endpoint DFIR/telemetry collection at scale | Query artifacts (`Windows.System.Processes`, `Windows.EventLogs.Evtx`) |
+| **pe-sieve / Moneta / hollows_hunter** | Process memory anomaly/injection scanning | `pe-sieve64.exe /pid <PID> /shellc /dir out`; `Moneta64.exe -pid <PID>` |
+| **System Informer / Process Explorer / Procmon** | Live process/handle/network/file/registry analysis | Check loaded modules, handles, stacks, network connections, file/registry events |
+| **WinDbg / x64dbg / API Monitor** | Debugging/tracing API and memory behavior | Analyze call stacks, PEB, VADs, API parameters in lab |
+| **Volatility 3** | Memory forensics | `vol -f memory.raw windows.pslist` / `windows.malfind` / `windows.cmdline` |
+| **Sysinternals Autoruns** | Persistence inventory | `autorunsc.exe -accepteula -a * -csv` |
+| **Velociraptor/Sysmon configs** | Telemetry coverage validation | Validate config covers relevant event IDs and paths; test with Atomic Red Team |
+
+### Detection Engineering Loop
+
+```text
+1. Threat hypothesis (ATT&CK technique + expected behavior + data sources)
+2. Validate telemetry exists and is parsed (event IDs, fields, timing, clock sync)
+3. Build detection (Sigma/KQL/SPL/EDR query) and baseline false positives
+4. Run controlled test in isolated lab (Atomic Red Team / Caldera / manual)
+5. Tune logic; add context (parent, user, host role, asset criticality, time)
+6. Document rule, mapping, test evidence, blind spots, and response playbook
+7. Forward logs to SIEM/off-host storage; monitor sensor health
+```
+
+Example Sigma-style logic (conceptual, not a complete rule): detect `certutil.exe` HTTP download (`-urlcache`/`-f`) followed by a network connection and executable write by a non-admin user on a workstation; correlate `Sysmon 1` + `3` + `11`/`15` and allow known software deployment behavior. Another: `rundll32.exe` loading `comsvcs.dll` with `MiniDump` and an LSASS PID, correlated with `Sysmon 10` access to `lsass.exe` image. Write rules to minimize false positives from legitimate admin/backup tools while retaining high-risk combinations.
+
+---
+
+## 8. Endpoint Hardening Controls That Constrain Tradecraft
+
+| Control | Role | Verification / Notes |
+|---|---|---|
+| **Microsoft Defender Antivirus** | Signature, heuristic, behavior monitoring, cloud protection, tamper protection | `Get-MpComputerStatus`; keep updates/cloud protection enabled; test exclusions |
+| **Attack Surface Reduction (ASR)** | Blocks common Office/script/credential-theft behaviors | `Get-MpPreference`; deploy in audit then block; monitor events 1121/1122 |
+| **Controlled Folder Access** | Protects user documents from unauthorized writes | Can break line-of-business apps; pilot first |
+| **WDAC / AppLocker** | Application allow-listing; limits unsigned/untrusted binaries | Audit policy first; prevent writable allow-listed paths; combine with script enforcement |
+| **Windows Defender Exploit Guard / Process Mitigations** | CFG, CIG, ACG, extension-point disable, import/load restrictions | `Get-ProcessMitigation -System`; test compatibility before enforcing ACG/CIG |
+| **Credential Guard + LSA PPL + HVCI** | Protect secrets and kernel code integrity | Requires hardware/firmware and GPO/Intune; check `Win32_DeviceGuard`; not available everywhere |
+| **PowerShell security** | Script block/module logging, transcription, Constrained Language Mode, AMSI | 4103/4104; CLM blocks many dynamic APIs; protect logs off-host |
+| **Sysmon + Windows audit policy** | Rich endpoint telemetry | Tune config, forward events to SIEM; validate event collection |
+| **EDR + XDR** | Kernel/user telemetry, memory scanning, cloud correlation | Validate sensor health/tamper protection; test detection content |
+| **Least privilege / PAWs / LAPS** | Reduces token theft and lateral admin reuse | Tier admin model, gMSA, local admin removal, Windows LAPS |
+| **Network controls** | Egress filtering, proxy, DNS security, SMB/LDAP signing, firewall segmentation | Block direct internet egress from servers/workstations; inspect TLS metadata where permitted |
+| **Application allow-listing paths** | Prevent execution from Temp/Downloads/AppData | Block writable paths for service/admin processes; secure service binary directories |
+| **Patch & vulnerability management** | Removes exploited CVEs and weak defaults | Prioritize internet-facing, ADCS, DC, Exchange, VPN, browser, and kernel patches |
+
+```powershell
+# Inspect hardening posture (lab/admin)
+Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard |
+  Select-Object VirtualizationBasedSecurityStatus,CodeIntegrityPolicyEnforcementStatus,UsermodeCodeIntegrityPolicyEnforcementStatus,SecurityServicesRunning,SecurityServicesConfigured
+Get-ProcessMitigation -System | Format-List
+Get-AppLockerPolicy -Effective | Test-AppLockerPolicy -Path C:\Windows\System32\cmd.exe
+Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,IsTamperProtected
+```
+
+**Expect trade-offs:** aggressive ASR/ACG/WDAC can break legacy applications and admin workflows. Pilot in audit mode, measure false positives, stage rollout, and document exceptions. Security architecture should make attacks expensive and detectable rather than relying on a single control.
+
+---
+
+## 9. Lab Exercises: Measure Detection, Not Just “Bypass”
+
+1. Build an isolated Windows VM with Sysmon + Windows audit logging + Defender (or a trial EDR). Install a tuned Sysmon config from a trusted source and enable PowerShell script block logging.
+2. Run benign versions of common behaviors (encoded PowerShell that prints a string, a scheduled task, a service install, registry Run key, `certutil` download of a local test file) and capture exact event IDs, fields, and gaps.
+3. Use Atomic Red Team tests for scripting, scheduled tasks, credential access (non-destructive), and process injection in the lab; record which events fire and which do not. Clean up with test cleanup commands and snapshots.
+4. Create three Sigma rules for the observed behaviors; convert to your SIEM query language; measure true/false positives against baseline lab activity.
+5. Compare telemetry with and without a control enabled (e.g., PowerShell script block logging, ASR rule, Credential Guard, HVCI). Write a short detection report explaining coverage, blind spots, noise, and recommended hardening.
+6. Use `pe-sieve`, `Process Explorer`/System Informer, and `WinDbg` to inspect a lab process before/after a benign injection test; note private executable regions, thread starts, call stacks, and image loads.
+
+---
+
+## 10. Defensive Priorities & References
 
 - Enable **Microsoft Vulnerable Driver Blocklist** and **HVCI (Memory Integrity)** to blunt BYOVD, and keep blocklist/OS updates current.
 - Collect **Sysmon Events `1, 3, 6, 7, 8, 10, 11, 13, 19–21`** alongside **PowerShell Script Block Logging (`4104`)**, **Windows `7045`**, and **directory/service auditing** where applicable.
@@ -162,3 +364,14 @@ There is no universal "EDR bypass." Record the OS build, EDR product/version and
 - Microsoft Learn — [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
 - Microsoft Learn — [Microsoft Vulnerable Driver Blocklist](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules)
 - MITRE ATT&CK — [T1055: Process Injection](https://attack.mitre.org/techniques/T1055/) & [T1562.001: Impair Defenses](https://attack.mitre.org/techniques/T1562/001/)
+- Microsoft Learn — [Microsoft Defender Attack Surface Reduction Rules](https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference)
+- Microsoft Learn — [Windows Defender Application Control (WDAC)](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/windows-defender-application-control/wdac)
+- Microsoft Learn — [Sysmon Events Documentation](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) and [Sysmon Community Config](https://github.com/SwiftOnSecurity/sysmon-config)
+- Red Canary — [Atomic Red Team](https://github.com/redcanaryco/atomic-red-team) & [Invoke-AtomicRedTeam](https://github.com/redcanaryco/invoke-atomicredteam)
+- MITRE — [Caldera](https://github.com/mitre/caldera)
+- Sigma — [SigmaHQ](https://github.com/SigmaHQ/sigma)
+- Mordor — [Security Datasets](https://github.com/OTRF/Security-Datasets)
+- Velociraptor — [Official Documentation](https://docs.velociraptor.app/)
+- `pe-sieve` / `Moneta` / `hollows_hunter` — [hasherezade](https://github.com/hasherezade)
+- Volatility Foundation — [Volatility 3](https://github.com/volatilityfoundation/volatility3)
+- Microsoft Learn — [Windows Defender Exploit Guard / Process Mitigation](https://learn.microsoft.com/en-us/defender-endpoint/customize-exploit-protection)
