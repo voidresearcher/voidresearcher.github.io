@@ -1,6 +1,6 @@
 # Nimesh Nakum — Offensive Security Research & Projects
 
-Static security research blog and offensive tooling archive for **Nimesh Nakum** (`https://nimesh-nakum.github.io/nimesh-nakum/`), built with **Astro**, **Tailwind CSS v4**, **TypeScript**, and **Expressive Code**.
+Static security research blog and offensive tooling archive for **Nimesh Nakum** (`https://nimesh-nakum.github.io/hiddenlayers.github.io/`), built with **Astro**, **Tailwind CSS v4**, **TypeScript**, and **Expressive Code**.
 
 ## Features
 
@@ -52,8 +52,8 @@ npm run build
 npm run preview
 ```
 
-## Deploying to GitHub Pages (`Nimesh-Nakum/nimesh-nakum`)
+## Deploying to GitHub Pages (`Nimesh-Nakum/hiddenlayers.github.io`)
 
-1. Push this repository to the `main` branch of `https://github.com/Nimesh-Nakum/nimesh-nakum`.
+1. Push this repository to the `main` branch of `https://github.com/Nimesh-Nakum/hiddenlayers.github.io`.
 2. In the GitHub repository settings, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. The included workflow (`.github/workflows/deploy.yml`) automatically installs dependencies, runs `npm run check`, builds `./dist`, and deploys to `https://nimesh-nakum.github.io/nimesh-nakum/`.
+3. The included workflow (`.github/workflows/deploy.yml`) automatically installs dependencies, runs `npm run check`, builds `./dist`, and deploys to `https://nimesh-nakum.github.io/hiddenlayers.github.io/`.

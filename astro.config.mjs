@@ -5,7 +5,7 @@ import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import expressiveCode from 'astro-expressive-code';
 
-const BASE_PATH = '/nimesh-nakum';
+const BASE_PATH = '/hiddenlayers.github.io';
 
 /** Prefix root-relative links and images inside Markdown/MDX with Astro's base path. */
 function remarkPrefixBase() {
