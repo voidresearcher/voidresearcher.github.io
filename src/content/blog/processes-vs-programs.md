@@ -45,7 +45,7 @@ That token contains:
 *   Privileges → special capabilities (SeDebugPrivilege, SeImpersonatePrivilege, etc.)
 *   Integrity Level → how much the OS trusts this process
 
-In EPROCESS, the token isn’t stored as a raw pointer — it’s stored as an `EX_FAST_REF`, a pointer with the lower 4 bits used as a reference count. Tools like Mimikatz that do token manipulation in kernel must mask off those bits before dereferencing.
+In `_EPROCESS`, the token isn’t stored as a raw pointer — it’s stored as an `EX_FAST_REF`, a pointer whose **low 4 bits (`0xF`)** on x64 are used as a reference count (since kernel structures are 16-byte aligned). Tools like Mimikatz that do token manipulation in kernel must mask off those bits (`Token & ~0xF`) before dereferencing.
 
 When attackers talk about “token theft,” this is the object they mean. You duplicate the token from a privileged process using `DuplicateTokenEx`, then either call `CreateProcessWithTokenW` to spawn a new process under that identity, or `SetThreadToken` to impersonate within the current thread. You're not cracking a password. You're copying an ID badge.
 
@@ -105,9 +105,17 @@ You can dump this live in WinDbg with `dt nt!_EPROCESS` then `dt nt!_TOKEN` at t
 
 ## Real Attack Flow — From Foothold to Credential Dump
 
-Here’s what this looks like end-to-end on a real engagement:
+An end-to-end engagement maps directly onto these five process primitives:
 
-Every step in this chain maps directly to a concept in this blog. This is not a theoretical exercise — this is a real engagement flow.
+```text
+Initial Foothold (Medium IL, standard user token)
+  └─ Escalate Integrity / Privileges (UAC bypass, service abuse, or SeImpersonate)
+       └─ Enable SeDebugPrivilege in elevated token (bypasses non-PPL DACL check)
+            └─ OpenProcess(lsass.exe, PROCESS_VM_READ) -> Handle Table entry created
+                 └─ ReadProcessMemory() -> Extract credentials from SSP DLLs
+```
+
+This is not abstract OS theory—every defensive event (`4672`, `4656`, `Sysmon 10`) maps to one of these transitions.
 
 ## Process Structure — The Full Picture
 
@@ -200,3 +208,10 @@ You now have the mental model. Every attack in this series builds on exactly thi
 lsass.exe is a process. You now know what a process is. Next: inside lsass specifically — which DLLs it loads, what each stores, and why PPL, Credential Guard, and RunAsPPL change the attack surface entirely.
 
 *Published as part of my Windows Internals Red Team series — building toward Mandiant operator level from first principles.*
+
+## References
+
+- Microsoft Learn — [Processes and Threads](https://learn.microsoft.com/en-us/windows/win32/procthread/processes-and-threads)
+- Microsoft Learn — [Access Tokens & Mandatory Integrity Control](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)
+- Microsoft Learn — [Privilege Constants (`SeDebugPrivilege`, `SeImpersonatePrivilege`, `SeBackupPrivilege`)](https://learn.microsoft.com/en-us/windows/win32/secauthz/privilege-constants)
+- Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon — *Windows Internals, Part 1* (7th Edition), Chapter 5 (Processes, Threads, and Jobs)

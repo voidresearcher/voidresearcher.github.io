@@ -821,3 +821,14 @@ That’s the insight worth taking from this entire blog:
 And once you understand what that loading process actually is — what LoadLibrary does under the hood, why relocations exist, how the IAT works — the reflective loader becomes completely readable. There's no mystery left. Just Windows internals applied very cleverly.
 
 _This blog is part of an ongoing Windows internals series. Every post builds on the previous one — start from Blog 1 for the full foundation._
+
+## Detection & References
+
+Reflective DLL injection leaves consistent memory and behavioral artifacts even though it skips `LoadLibrary`:
+- **Unbacked executable memory:** `MEM_PRIVATE` pages containing PE headers (`MZ` / `PE\0\0`) or erased headers with `PAGE_EXECUTE_READ` / `RWX` permissions.
+- **ETW (`Microsoft-Windows-Threat-Intelligence`):** Captures remote allocation (`VirtualAllocEx`), writes, and thread creation / APC delivery.
+- **Network / Session telemetry:** Predictable C2 beaconing patterns, TLS certificate anomalies (JA3/JA3S), and anomalous child processes.
+
+- Stephen Fewer — [Reflective DLL Injection (Original Research Paper / Repository)](https://github.com/stephenfewer/ReflectiveDLLInjection)
+- Microsoft Learn — [PE Format Specification](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
+- MITRE ATT&CK — [T1620: Reflective Code Loading](https://attack.mitre.org/techniques/T1620/) & [T1055.001: Dynamic-Link Library Injection](https://attack.mitre.org/techniques/T1055/001/)

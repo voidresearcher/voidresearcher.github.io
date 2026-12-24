@@ -24,7 +24,7 @@ That’s the philosophical core of the technique, and it’s exactly why it has 
 
 For better understanding of the flow, it is recommended to read [Win32 API vs Native API](/blog/win32-api-vs-native-api/) and [Windows Processes vs Programs](/blog/processes-vs-programs/) first.
 
-## The PEB and ImageBaseAddress
+### The PEB and ImageBaseAddress
 
 Every Windows process carries a Process Environment Block (PEB) — a user-mode structure maintained by `ntdll` that tracks the image base, loaded module list, loader state, and process parameters. On x64, `ImageBaseAddress` lives at offset `0x10` into the PEB.
 
@@ -36,7 +36,7 @@ At the point where hollowing executes — immediately after `CreateProcess` retu
 
 After hollowing, this compounds further. The image at `ImageBaseAddress` no longer exists. A tool that walks the loader lists and resolves `ImageBaseAddress` finds anonymous private memory with no file backing.
 
-## The VAD Tree: MEM\_IMAGE vs MEM\_PRIVATE
+### The VAD Tree: MEM\_IMAGE vs MEM\_PRIVATE
 
 The kernel manages each process’s virtual address space through the Virtual Address Descriptor (VAD) tree — a red-black tree in `EPROCESS` where each node describes a virtual memory region. The VAD node's type field is the critical distinction:
 
@@ -47,7 +47,7 @@ Legitimate PE loading always produces `MEM_IMAGE` regions. The kernel tracks the
 
 When you call `NtUnmapViewOfSection` and then `VirtualAllocEx`, you destroy that file-backed region and replace it with anonymous private memory. The VAD tree shows a committed private region at the executable's former base — no file path, no `CONTROL_AREA`, no disk backing. This is the primary forensic artifact hollowing leaves behind, and it's structural.
 
-## The PE Structure and the Section Mapping Problem
+### The PE Structure and the Section Mapping Problem
 
 The PE file on disk is not a direct memory image. Data is packed using file-alignment (typically 512 bytes), referenced by `PointerToRawData`. In memory, sections are mapped to their `VirtualAddress` relative to the image base, aligned to the allocation granularity (typically 4096 bytes). These are different numbers.
 
@@ -58,7 +58,7 @@ Writing payload sections at file offsets rather than virtual offsets is the sing
 
 ## The Seven Steps: Mechanism and Internals
 
-## Step 1 — CreateProcess with CREATE\_SUSPENDED
+### Step 1 — CreateProcess with CREATE\_SUSPENDED
 
 The attacker calls `CreateProcessW` targeting a legitimate, signed system binary — `svchost.exe`, `RuntimeBroker.exe`, `notepad.exe`. The target choice isn't cosmetic. The goal is to inherit the binary's reputation, token, and module load visibility.
 
@@ -80,7 +80,7 @@ At this point: valid `EPROCESS`, valid PEB, legitimate `MEM_IMAGE` covering the 
 
 This is the cleanest interception window in the Windows process lifecycle.
 
-## Step 2 — Reading the PEB to Find ImageBaseAddress
+### Step 2 — Reading the PEB to Find ImageBaseAddress
 
 The attacker calls `NtQueryInformationProcess` with `ProcessBasicInformation`, returning a `PROCESS_BASIC_INFORMATION` structure containing `PebBaseAddress` — the PEB address in the _target's_ virtual address space.
 
@@ -88,7 +88,7 @@ The attacker calls `NtQueryInformationProcess` with `ProcessBasicInformation`, r
 
 Guessing the base using the PE’s preferred `ImageBase` is an option only for non-ASLR binaries. For everything else, the PEB read is the only reliable path.
 
-## Step 3 — NtUnmapViewOfSection: The Actual Hollowing
+### Step 3 — NtUnmapViewOfSection: The Actual Hollowing
 
 `NtUnmapViewOfSection(processHandle, ImageBaseAddress)` removes the section mapping for the legitimate executable from the target's address space.
 
@@ -104,7 +104,7 @@ This is where hollowing becomes visible to any scanner that checks the VAD.
 
 _Failure mode:_ `NtUnmapViewOfSection` returns `STATUS_INVALID_PARAMETER` if the handle lacks `PROCESS_VM_OPERATION` access, or if the region was mapped with incompatible sharing flags (rare for a freshly suspended process, but possible in constrained environments).
 
-## Step 4 — VirtualAllocEx and WriteProcessMemory
+### Step 4 — VirtualAllocEx and WriteProcessMemory
 
 `VirtualAllocEx` at the payload's preferred `ImageBase` with `MEM_COMMIT | MEM_RESERVE` and `PAGE_EXECUTE_READWRITE`. A new `VadNone` node is inserted — anonymous private memory. `VirtualQuery` on this range now returns `MEM_PRIVATE`. The transformation is complete.
 
@@ -118,7 +118,7 @@ Relocation handling is where most implementations fail silently. If `VirtualAllo
 
 If the payload was compiled with `/FIXED` or had its relocation table stripped by the packer, and the base differs, the process crashes on the first absolute reference. This is not an edge case — it's one of the most common failure modes in real-world hollowing.
 
-## Step 5 — SetThreadContext: Redirecting Execution
+### Step 5 — SetThreadContext: Redirecting Execution
 
 The suspended thread’s instruction pointer still targets `RtlUserThreadStart` in ntdll. The legitimate entry point it was about to call no longer exists.
 
@@ -130,7 +130,7 @@ Setting `Rip` to the entry point bypasses `RtlUserThreadStart` entirely. No SEH 
 
 `SetThreadContext` applies the modified context. The kernel updates the thread's trap frame. When the thread resumes, `RtlUserThreadStart` runs normally — calling the payload's entry point instead of the original binary's.
 
-## Step 6 — Patching PEB->ImageBaseAddress
+### Step 6 — Patching PEB->ImageBaseAddress
 
 The PEB still holds the `ImageBaseAddress` of the original binary — a region that no longer exists. Any tool reading that field and calling `VirtualQuery` on it finds `MEM_FREE`. An obvious anomaly.
 
@@ -138,7 +138,7 @@ The PEB still holds the `ImageBaseAddress` of the original binary — a region t
 
 What this step does _not_ fix: the loader list inconsistency. No `LDR_DATA_TABLE_ENTRY` for the payload is ever inserted. The loader never ran. Module enumeration via the PEB lists returns an empty list — the payload executes in a process whose own loader structures don't acknowledge it exists.
 
-## Step 7 — ResumeThread
+### Step 7 — ResumeThread
 
 `ResumeThread` decrements the suspend count to zero. The scheduler picks up the thread. It resumes at `RtlUserThreadStart`, which calls the patched `RCX` — the payload's entry point. The payload runs inside a process that, from the OS's perspective, is entirely legitimate.
 
@@ -151,19 +151,19 @@ visualize the flow
 
 Hollowing is best understood not as code injection, but as desynchronization between a process’s identity, its memory, and its execution. Three invariants Windows implicitly assumes are violated simultaneously.
 
-## Memory Invariant — MEM\_IMAGE Must Have a Backing File
+### Memory Invariant — MEM\_IMAGE Must Have a Backing File
 
 When the kernel creates a `MEM_IMAGE` region, it does so through a section object tied to a file. The `CONTROL_AREA` in the VAD node maintains that reference — enabling `VirtualQuery` to return `MEM_IMAGE`, `GetMappedFileName` to return a path, and scanners to compare the live image against disk.
 
 After hollowing: the region at the executable’s base is `MEM_PRIVATE`. No `CONTROL_AREA`. No file reference. No resolvable path. This is the invariant module stomping specifically addresses by reusing an already-mapped DLL's `MEM_IMAGE` region — keeping the file backing while replacing the content.
 
-## Loader Invariant — The LDR Lists Must Reflect Loaded Modules
+### Loader Invariant — The LDR Lists Must Reflect Loaded Modules
 
 `PEB->Ldr` maintains three circular doubly-linked lists that are the authoritative source for `EnumProcessModules`, `GetModuleHandle`, and every debugger. Under normal operation, the main executable has a corresponding `LDR_DATA_TABLE_ENTRY` linking it to the file on disk, its image base, and its name.
 
 After hollowing: no `LDR_DATA_TABLE_ENTRY` for the payload exists. The loader never ran to create one. The payload's code executes in a process whose own loader structures don't acknowledge it.
 
-## Execution Invariant — Code Must Execute From a Named Module
+### Execution Invariant — Code Must Execute From a Named Module
 
 On a healthy Windows system, every return address on every thread’s call stack resolves to a named module with a resolvable path. Frames in anonymous private memory are a high-confidence anomaly signal.
 
@@ -175,7 +175,7 @@ These three violations — memory type mismatch, absent loader entry, execution 
 
 Knowing what’s visible is operationally relevant — because it determines exactly what evasion is necessary.
 
-## The Behavioral Sequence, Not Individual APIs
+### The Behavioral Sequence, Not Individual APIs
 
 No single API in the hollowing chain is inherently malicious. `CreateProcess`, `NtQueryInformationProcess`, `ReadProcessMemory`, `NtUnmapViewOfSection`, `VirtualAllocEx`, `WriteProcessMemory`, `SetThreadContext`, `ResumeThread` — each has legitimate uses in isolation.
 
@@ -185,39 +185,39 @@ This sequence is the signature. Everything else is optional.
 
 That behavioral chain, against a single target handle within a narrow time window, is near-unambiguous — even without a single malicious API call in isolation.
 
-## Memory State Transitions
+### Memory State Transitions
 
 ETW providers `Microsoft-Windows-Kernel-Memory` and `Microsoft-Windows-Kernel-Process` emit events for virtual memory operations. An EDR consuming these watches a specific VAD mutation sequence: `MEM_IMAGE` at the image base disappears, immediately replaced by `MEM_PRIVATE` at the same address, followed by cross-process writes from the parent into that range.
 
 `MEM_IMAGE → MEM_FREE → MEM_PRIVATE` at a freshly created process's image base has no legitimate explanation.
 
-## VAD Anomalies
+### VAD Anomalies
 
 Kernel-mode sensors with direct `EPROCESS` access query the VAD tree directly — bypassing all user-mode evasion. They check the VAD node at `PEB->ImageBaseAddress`: `VadImageMap` or `VadNone`? If it's private, and the thread's `RIP` falls within that range, the process is hollowed. This check is entirely kernel-side, invisible to the attacker's user-mode code.
 
-## Thread Anomalies
+### Thread Anomalies
 
 Some EDRs snapshot the expected `RCX` value — derived from `AddressOfEntryPoint + ImageBase` via `NtQueryInformationProcess` — at process creation and compare it against the actual thread context at `ResumeThread`. A mismatch pointing into a `MEM_PRIVATE` range is flagged immediately.
 
 Once the thread is running, periodic kernel-side stack sampling finds frames in `MEM_PRIVATE` with no resolvable module. Every such frame is a strong behavioral indicator independent of the creation-time signals.
 
-## The Sysmon Telemetry Gap
+### The Sysmon Telemetry Gap
 
 Default Sysmon configurations don’t generate events for `NtUnmapViewOfSection` or `NtWriteVirtualMemory`. Not an oversight — these are high-volume operations. This gap is part of why hollowing remains viable against Sysmon-only detection stacks. The artifacts exist in kernel ETW and memory scanners, but log-based SIEM detections built on Sysmon alone miss the core VAD mutation entirely.
 
 ## Evasion Variants
 
-## RW → VirtualProtect → RX Instead of RWX
+### RW → VirtualProtect → RX Instead of RWX
 
 Allocate `PAGE_READWRITE`. Write all sections. Call `VirtualProtectEx` to transition executable sections to `PAGE_EXECUTE_READ`. This removes the `PAGE_EXECUTE_READWRITE` region that most EDR behavioral rules aggressively target. The `MEM_PRIVATE` anomaly remains — this doesn't address the core forensic artifact — but it eliminates the most over-signatured permission combination. One extra API call. Worth it.
 
-## Module Stomping
+### Module Stomping
 
 The direct evolutionary response to `MEM_PRIVATE` detection. Force a legitimate DLL to load into the target process via a remote `LoadLibraryA` or queued APC. This creates a real `MEM_IMAGE` region with genuine file backing. Then overwrite that region with your payload via `WriteProcessMemory`.
 
 The VAD node stays `VadImageMap`. `VirtualQuery` returns `MEM_IMAGE`. `GetMappedFileName` returns the DLL's path. The code in that memory is yours. This defeats the primary forensic indicator — at the cost of a new one: the in-memory image no longer matches the file on disk, detectable by scanners that hash-compare live image regions against disk.
 
-## Early Bird APC Injection
+### Early Bird APC Injection
 
 Queue an APC to the suspended main thread before `ResumeThread` instead of modifying the thread context. The APC executes when the thread first becomes alertable — before any EDR's `DLL_PROCESS_ATTACH` hooks initialize in the new process. Execution occurs entirely outside user-mode hook coverage. The memory-type artifacts remain, but the execution timeline shifts in a way that defeats hook-based behavioral engines.
 
@@ -231,7 +231,13 @@ Import resolution. At the point `ResumeThread` fires, only `ntdll.dll` is guaran
 
 ASLR and preferred bases. The host binary’s actual load address may differ from its `ImageBase` in the NT headers. Reading the actual base from the PEB handles this. Computing the payload entry point from the preferred `ImageBase` instead of the actual allocated address produces a wrong entry point and a clean crash.
 
-## The Core Artifact and What Comes Next
+## References
+
+- Microsoft Learn — [`CreateProcessW` (`CREATE_SUSPENDED`)](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
+- Microsoft Learn — [`NtUnmapViewOfSection` (`wdm.h`)](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-zwunmapviewofsection)
+- Microsoft Learn — [`SetThreadContext` (`processthreadsapi.h`)](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadcontext)
+- MITRE ATT&CK — [T1055.012: Process Injection — Process Hollowing](https://attack.mitre.org/techniques/T1055/012/)
+- Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon — *Windows Internals, Part 1* (7th Edition), Chapter 5 (Processes & Virtual Memory)
 
 `NtUnmapViewOfSection` followed by `VirtualAllocEx` at the same address is structurally self-revealing. It destroys a `MEM_IMAGE` region backed by a legitimate file and replaces it with anonymous private memory. Every memory scanner, every kernel-side VAD query, every `GetMappedFileName` call on the base address surfaces the inconsistency.
 

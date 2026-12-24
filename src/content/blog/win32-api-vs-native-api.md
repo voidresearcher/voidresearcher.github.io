@@ -158,7 +158,7 @@ SYSCALL
 
 The challenge here is resolving the correct SSN dynamically, since it varies by Windows build. Tools like SysWhispers2, SysWhispers3, HellsGate, RecycledGate, and Tartarus Gate handle this problem in different ways.
 
-Detection note: Direct syscalls originating from non-`Ntdll.dll` memory regions are increasingly flagged by modern EDRs.
+Detection note: Direct syscalls originating from non-`Ntdll.dll` memory regions are increasingly flagged by modern EDRs via kernel call-stack walking (`ETW-TI` + `RIP` return-address validation). To blend in better, **indirect syscalls** resolve the SSN dynamically, set up arguments normally, and jump directly to the real `syscall; ret` gadget inside `ntdll.dll` so the kernel still sees a return address backed by `ntdll.dll`.
 
 ### Strategy 2 — Unhook Ntdll.dll
 
@@ -202,3 +202,10 @@ And every bypass is simply a decision to move around the layer being watched.
 The more you understand this stack, the better you understand both attack and defense.
 
 Next, we’ll go deeper — into [what a process actually is internally](/blog/processes-vs-programs/), and why it becomes the primary target for injection and manipulation.
+
+## References
+
+- Microsoft Learn — [Windows API Index (Win32)](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-api-list)
+- Microsoft Learn — [Native API Overview (`Nt` vs `Zw` Routines)](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/using-nt-and-zw-versions-of-the-native-system-services-routines)
+- Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon — *Windows Internals, Part 1* (7th Edition), Chapter 3 (System Mechanisms)
+- MITRE ATT&CK — [T1106: Native API](https://attack.mitre.org/techniques/T1106/) & [T1562.001: Impair Defenses](https://attack.mitre.org/techniques/T1562/001/)

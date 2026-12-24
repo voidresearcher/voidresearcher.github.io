@@ -162,6 +162,18 @@ The four scenarios where Credential Guard can still be bypassed:
 
 ## Attack Surface Map — What You Can Still Get
 
+| Target Artifact | No PPL / No CG | PPL (`RunAsPPL`) Only | PPL + Credential Guard (`VTL1`) |
+|---|---|---|---|
+| **NTLM Hash (`msv1_0.dll`)** | Direct read (`OpenProcess` + `ReadProcessMemory`) | Blocked from user mode; requires kernel driver (`_PS_PROTECTION` strip) | Encrypted in `lsass.exe`; plaintext held in `lsaiso.exe` (`VTL1`) |
+| **Kerberos TGT/TGS (`kerberos.dll`)** | Direct read / `sekurlsa::tickets` | Blocked from user mode without Ring 0 | Keys/secrets isolated in `VTL1`; user session tickets usable via relay/delegation |
+| **WDigest Cleartext (`wdigest.dll`)** | Only if `UseLogonCredential = 1` (Windows 8.1+ default `0`) | Same + blocked from user mode | Cleartext never cached in `lsass.exe` |
+| **SAM / SECURITY Hives** | Readable as `SYSTEM` / `SeBackupPrivilege` | Unaffected by LSASS PPL | Unaffected by Credential Guard (offline/local hashes) |
+| **DPAPI Master Keys** | Extractable from LSASS or `%APPDATA%\Microsoft\Protect` | Needs Ring 0 for LSASS cache; disk blobs remain | Isolated domain backup keys still recoverable with DA |
+
+### Understanding `_PS_PROTECTION`
+
+On Windows 8.1+, `_EPROCESS.Protection` is a single byte (`_PS_PROTECTION`) combining `Type` (bits 0–2: `PsProtectedTypeProtectedLight = 2`, `PsProtectedTypeProtected = 3`), `Audit` (bit 3), and `Signer` (bits 4–7: `PsProtectedSignerLsa = 4`). Reading `lsass.exe` requires a process with an equal or higher protection level and compatible signer.
+
 
 ## Other Places Credentials Live
 
@@ -233,6 +245,24 @@ Package          : Kerberos     kerberos.dll
 ```
 
 What this proves: You can see exactly which SSP stored which credential — and understand why disabling wdigest breaks the cleartext output.
+
+## Detection, Telemetry & Hardening
+
+| Telemetry Source | Signal / Event | Notes |
+|---|---|---|
+| **Sysmon Event ID 10** | `ProcessAccess` targeting `*\lsass.exe` with `GrantedAccess` matching `0x1010`, `0x1410`, `0x1F3FFF`, or `0x0010` (`PROCESS_VM_READ`) | Tune out legitimate AV/EDR/monitoring agents by `SourceImage` + signature |
+| **Windows Security `4656` / `4663`** | Handle request and object access on `lsass.exe` | Requires *Audit Kernel Object* / *Audit Handle Manipulation* enabled |
+| **Windows System `7045` / Sysmon `6`** | Loading unsigned or known-vulnerable kernel drivers (e.g., `mimidrv.sys` / BYOVD) | Key indicator for Ring-0 PPL bypass attempts |
+| **Registry Modification** | Write to `HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest\UseLogonCredential` set to `1` | High-confidence downgrade indicator |
+
+*Note on event vs detection:* Generating Event ID `10` only proves a handle was opened—correlation with unbacked calling stacks (`CallTrace`), unexpected source binaries, and elevated access masks separates credential dumping from benign telemetry tools.
+
+## References
+
+- Microsoft Learn — [Configuring Additional LSA Protection (`RunAsPPL`)](https://learn.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection)
+- Microsoft Learn — [Windows Defender Credential Guard Overview](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/)
+- Microsoft Learn — [Sysmon Event ID 10: ProcessAccess](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
+- MITRE ATT&CK — [T1003.001: OS Credential Dumping — LSASS Memory](https://attack.mitre.org/techniques/T1003/001/)
 
 ## What’s Next
 Next → [BYOVD Explained: How Attackers Use Signed Drivers to Kill EDRs](/blog/byovd-explained/). PPL bypass requires a kernel driver. Blog 4 explains exactly how attackers load one — and why a _signed_ vulnerable driver is more dangerous than unsigned malware.

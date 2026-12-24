@@ -495,3 +495,10 @@ What this proves: the full chain from ProcMon finding to confirmed code executio
 DLL hijacking relies on the Windows loader doing its job — finding and mapping your DLL because the application asked for it. But what if you're writing shellcode that runs before any loader exists? How does shellcode find the functions it needs without calling `GetProcAddress` or importing anything?
 
 The answer is in the PEB — the same structure you've seen referenced across every blog in this series. Next post: Walking the PEB to Resolve APIs — How Shellcode Finds kernel32.dll Without Imports.
+
+## References
+
+- Microsoft Learn — [Dynamic-Link Library Search Order](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order)
+- Microsoft Learn — [Dynamic-Link Library Security (`SafeDllSearchMode` & `SetDefaultDllDirectories`)](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-security)
+- Microsoft Learn — [Sysmon Event ID 7: ImageLoad](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
+- MITRE ATT&CK — [T1574.001: DLL Search Order Hijacking](https://attack.mitre.org/techniques/T1574/001/) & [T1574.002: DLL Side-Loading](https://attack.mitre.org/techniques/T1574/002/)

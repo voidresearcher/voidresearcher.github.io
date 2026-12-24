@@ -23,18 +23,22 @@ Last updated: 2026-12-24
 
 ## Remaining Inventory — Queued for Subsequent Batches
 
-### Blog (`src/content/blog/`)
-| Article | Words | Current Notes | Status |
-|---|---|---|---|
-| `active-directory-domain-authentication.md` | 5,997 | Strong depth, has refs; minor formatting/review pass | NEEDS MINOR REVISION |
-| `byovd-explained.md` | 1,992 | Good prose; add IOCTL/driver internals, Event 7045, HVCI/WDAC, refs | NEEDS MINOR REVISION |
-| `dll-hijacking.md` | 3,227 | Strong + wrapped C/cmd blocks; add KnownDLLs/SafeDllSearchMode internals & refs | NEEDS MINOR REVISION |
-| `lsass-deep-dive.md` | 1,483 | Empty `Attack Surface Map` section; add `_PS_PROTECTION`, ALPC VTL1 details & refs | NEEDS TECHNICAL REVISION |
-| `metasploit-post-exploitation.md` | 3,497 | Strong command coverage; add references & defensive telemetry notes | NEEDS MINOR REVISION |
-| `meterpreter-internals.md` | 3,288 | Strong reflective DLL coverage; clean placeholder note & add refs | NEEDS MINOR REVISION |
-| `process-hollowing.md` | 3,121 | 29 H2s (flat hierarchy — needs H2/H3 structuring), add VAD/PEB refs | NEEDS MINOR REVISION |
-| `processes-vs-programs.md` | 1,624 | Good prose; add references & `EPROCESS`/`PEB` structure summary | NEEDS MINOR REVISION |
-| `win32-api-vs-native-api.md` | 1,412 | Good prose; add `syscall` stub & hook/unhook telemetry notes + refs | NEEDS MINOR REVISION |
+### Blog (`src/content/blog/`) — All 13 Articles Upgraded
+| Article | Status | Key Additions |
+|---|---|---|
+| `active-directory-domain-authentication.md` | PUBLISHABLE | Full Kerberos/NTLM flows, diagrams, authoritative refs |
+| `active-directory-introduction.md` | PUBLISHABLE | Batch 1: Partitions, GC, FSMO, protocol stack, refs |
+| `apc-injection.md` | PUBLISHABLE | Batch 1: `KAPC`/`KiDeliverApc`, Early Bird, `QueueUserAPC2`, C PoC, refs |
+| `byovd-explained.md` | PUBLISHABLE | Batch 2A: IOCTL primitives, Event `7045`/Sysmon `6`, HVCI/WDAC, LOLDrivers refs |
+| `dll-hijacking.md` | PUBLISHABLE | Batch 2B: Wrapped C/cmd blocks, Microsoft Learn & MITRE T1574.001/002 refs |
+| `kerberoasting-and-asrep-roasting.md` | PUBLISHABLE | Batch 1: RC4 vs AES crypto, Windows & AS-REP sections, Event `4768`/`4769`, refs |
+| `lsass-deep-dive.md` | PUBLISHABLE | Batch 2A: Filled Attack Surface Map, `_PS_PROTECTION`, Event `10`/`4656`/`4663`, refs |
+| `metasploit-post-exploitation.md` | PUBLISHABLE | Batch 2B: Defensive telemetry notes & Rapid7/Sysmon/MITRE refs |
+| `meterpreter-internals.md` | PUBLISHABLE | Batch 2B: Detection artifacts & Stephen Fewer/PE/MITRE T1620 refs |
+| `process-hollowing.md` | PUBLISHABLE | Batch 2B: Restructured 21 child `H2`s into proper `H3`s + Microsoft/MITRE refs |
+| `processes-vs-programs.md` | PUBLISHABLE | Batch 2A: `EX_FAST_REF` mask nuance, filled attack-flow diagram, refs |
+| `win32-api-vs-native-api.md` | PUBLISHABLE | Batch 2A: Indirect syscalls / call-stack walking note & refs |
+| `windows-internals-introduction.md` | PUBLISHABLE | Batch 1: Rings/VTLs, `EPROCESS`/`PEB`, Object Manager, `syscall`/SSDT, refs |
 
 ### Offensive Security Playbook (`src/content/playbook/`)
 12 chapters currently `519–1,017` words each (all concise cheat-sheet depth, 0 formal References sections). Target: deepen each chapter's internal mechanics, argument explanations, failure modes, and detection/hardening notes across Batches 3–5.

@@ -43,6 +43,11 @@ Drivers expose functionality to user-mode applications through an interface call
 
 If a driver’s IOCTL handling is careless — if it lets caller-supplied data determine what memory gets read or written — then an attacker with that driver loaded has a working channel into kernel memory. No exploitation of Windows itself required.
 
+Common vulnerable driver primitives exposed via `IRP_MJ_DEVICE_CONTROL` include:
+- **Arbitrary physical/virtual memory R/W** (`MmMapIoSpace`, `MmCopyVirtualMemory`, or unchecked pointers under `METHOD_NEITHER`).
+- **Model-Specific Register (MSR) read/write** (`__readmsr` / `__writemsr`), enabling tampering with `LSTAR` / syscall targets.
+- **Arbitrary process termination or protection stripping** (`ZwTerminateProcess` / zeroing `_EPROCESS.Protection`).
+
 A vulnerable driver doesn’t exploit the kernel — it exposes it.
 
 ## What an EDR Actually Does Inside the Kernel
@@ -166,3 +171,17 @@ BYOVD doesn’t break Windows security — it reveals its boundaries.
 The more you look at these systems from the inside, the more you realize that most “security” is really about visibility — and once that visibility is gone, everything else becomes optional.
 
 _Understanding this technique matters because it reframes what EDR coverage actually means. It’s conditional. Conditional on the kernel callbacks firing. Conditional on the driver blocklist being current. Conditional on trust decisions made years ago by vendors who may have shipped and forgotten about a product long since deprecated. That conditionality is worth building your detection strategy around._
+
+## Telemetry, Event Sources & References
+
+| Control / Telemetry | What It Captures | Operational Limitation |
+|---|---|---|
+| **Windows System Event ID `7045`** | New kernel-mode service (`ServiceType = kernel mode driver`) installed | Triggers on legitimate hardware/AV updates; baseline by hash and signer |
+| **Sysmon Event ID `6`** | Driver loaded with SHA-256 hash, signature status, and signer | Useful for matching against LOLDrivers hash/publisher feeds |
+| **Microsoft Vulnerable Driver Blocklist / WDAC** | Blocks known-vulnerable driver hashes and certificates at load time | Reactive to newly discovered vulnerable signed drivers |
+| **HVCI (Memory Integrity / VBS)** | Enforces code integrity from `VTL1`, blocking unsigned/arbitrary kernel writes | Compatibility constraints with legacy enterprise drivers |
+
+- Microsoft Learn — [Microsoft Recommended Driver Block Rules](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/windows-defender-application-control/design/microsoft-recommended-driver-block-rules)
+- Microsoft Learn — [Hypervisor-Protected Code Integrity (HVCI)](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement)
+- LOLDrivers — [Living Off The Land Drivers Catalog](https://www.loldrivers.io/)
+- MITRE ATT&CK — [T1068: Exploitation for Privilege Escalation](https://attack.mitre.org/techniques/T1068/) & [T1562.001: Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/)
