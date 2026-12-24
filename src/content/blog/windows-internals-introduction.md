@@ -1,6 +1,6 @@
 ---
-title: "Windows Internals Introduction: Architecture, Processes & APIs"
-description: "An introduction to the Windows Internals series, covering the goals, prerequisites, and roadmap for understanding how Windows works under the hood from a security perspective."
+title: "Windows Internals Introduction: Architecture, Processes & Security Boundaries"
+description: "First-principles overview of Windows OS architecture for security researchers: CPU rings vs VTLs, core user/kernel binaries, EPROCESS/PEB structures, Object Manager & handles, system call transitions, security model, and ETW telemetry."
 pubDate: 2026-07-26
 series: "Windows Internals"
 part: 0
@@ -15,116 +15,130 @@ category: "Windows Internals"
 featured: false
 ---
 
-Welcome to the **Windows Internals** series.
+Nearly every offensive technique on Windows—process injection, token manipulation, DLL hijacking, credential dumping, and EDR evasion—reuses legitimate operating-system primitives. Understanding **Windows Internals** means knowing what happens beneath Win32 APIs and graphical tools: how processes are represented in kernel memory, how privileges are enforced, and where telemetry is actually generated.
 
-Most people interact with Windows through applications, graphical interfaces, and command-line tools. As security professionals, however, we need to understand **what happens underneath the surface**.
-
-Whether you're analyzing malware, exploiting vulnerabilities, developing defensive detections, or performing Red Team operations, Windows Internals provides the foundation for understanding how the operating system behaves.
-
-This series is designed to explain the internal architecture of Windows from first principles. Rather than simply introducing APIs or tools, we'll explore **how Windows actually works** and why those implementation details matter from a security perspective.
+This article establishes the architectural map used across the **Windows Internals** series.
 
 ---
 
-## Who is this series for?
+## Privilege Separation: Rings and Virtual Trust Levels
 
-This series is intended for:
+Modern x64 Windows enforces two complementary hardware-assisted isolation boundaries:
 
-- Penetration Testers
-- Red Team Operators
-- Blue Team Analysts
-- Malware Analysts
-- Reverse Engineers
-- Security Researchers
-- Students interested in Windows Security
+```text
+User Mode (Ring 3)
+  ├─ Applications (chrome.exe, notepad.exe, custom tooling)
+  ├─ Subsystem DLLs (kernel32.dll, kernelbase.dll, advapi32.dll, user32.dll)
+  ├─ Native API Layer (ntdll.dll)
+  └─ System Processes (smss.exe, csrss.exe, wininit.exe, lsass.exe, services.exe)
+─────────────────────────────────────────────────── syscall / sysret boundary ───
+Kernel Mode (Ring 0)
+  ├─ Executive & Kernel (ntoskrnl.exe)
+  ├─ Hardware Abstraction Layer (hal.dll)
+  ├─ Graphics & Windowing Subsystem (win32k.sys)
+  └─ Drivers (.sys): Filesystem Minifilters, Network (WFP), EDR Sensors
+─────────────────────────────────────────────────── Hyper-V VTL boundary (VBS) ────
+VTL1 (Isolated User Mode — when VBS / Credential Guard is enabled)
+  └─ lsaiso.exe (secrets isolated even from Ring 0 kernel drivers)
+```
 
-Some familiarity with the Windows operating system and basic C/C++ programming concepts will be helpful, but every topic will be explained as clearly as possible.
-
----
-
-## What you'll learn
-
-Throughout this series, we'll explore topics such as:
-
-- Windows architecture
-- User Mode vs Kernel Mode
-- Processes and Threads
-- Virtual Memory
-- PE (Portable Executable) format
-- DLL loading
-- Windows Object Manager
-- Handles
-- Access Tokens
-- Security Descriptors
-- Windows API and Native API
-- Process Injection techniques
-- Process Hollowing
-- DLL Injection
-- Windows Security Mechanisms
-- Debugging fundamentals
-
-Each article builds upon previous concepts, so it's recommended to follow the series in order.
+- **User Mode (Ring 3):** Each process receives a private virtual address space (`0x0000000000000000`–`0x00007FFFFFFFFFFF` on x64). A crash in one user process terminates only that process.
+- **Kernel Mode (Ring 0):** All kernel components share a single address space (`0xFFFF800000000000` and above) with direct access to hardware and every process's memory. An unhandled exception triggers a bug check (BSOD).
+- **VTL0 vs VTL1 (VBS):** On systems with Virtualization-Based Security (VBS) and Credential Guard enabled, Hyper-V enforces a separate trust level (`VTL1`) where `lsaiso.exe` stores secrets out of reach even from compromised Ring 0 code in `VTL0`.
 
 ---
 
-## Why Windows Internals Matter
+## Core System Binaries & Call Path
 
-Many offensive security techniques are built on legitimate operating system functionality.
+When an application opens a file or allocates memory, control flows down a layered stack:
 
-Understanding topics like:
+| Layer | Binary | Primary Responsibility |
+|---|---|---|
+| **Win32 API** | `kernel32.dll` / `kernelbase.dll` | Documented application APIs (`CreateProcessW`, `VirtualAllocEx`, `OpenProcess`) |
+| **Native API** | `ntdll.dll` | Lowest user-mode layer; executes `syscall` stubs (`NtCreateFile`, `NtAllocateVirtualMemory`) |
+| **Kernel Executive** | `ntoskrnl.exe` | Object Manager, Memory Manager, Process/Thread Manager, I/O Manager, Security Reference Monitor |
+| **HAL** | `hal.dll` | Abstracts chipset, interrupt controller, and timer differences |
+| **Session / Auth** | `csrss.exe` / `lsass.exe` | Windows subsystem coordination (`csrss`), authentication & token issuance (`lsass`) |
 
-- Process creation
-- Memory allocation
-- Handle management
-- Token privileges
-- Thread execution
-
-allows you to understand not only **how attacks work**, but also **how defenders detect them**.
-
-The goal is not simply to memorize APIs, but to understand the design decisions behind Windows itself.
+Security tools hook at different points in this stack: user-mode EDR hooks commonly patch function prologues inside `ntdll.dll`, while kernel callbacks (`PsSetCreateProcessNotifyRoutineEx`, `ObRegisterCallbacks`, `FltRegisterFilter`) run inside `ntoskrnl.exe` and registered drivers.
 
 ---
 
-## Prerequisites
+## Processes, Threads & Key Structures
 
-While not mandatory, the following knowledge will be helpful:
+Windows tracks every running process and thread with paired **kernel-mode** and **user-mode** structures:
 
-- Basic Operating System concepts
-- C or C++ programming
-- Windows command line
-- Basic cybersecurity concepts
+- **Kernel Mode (`ntoskrnl.exe`):**
+  - `EPROCESS` (wraps `KPROCESS`): PID, parent PID, image file name, `Token`, virtual address descriptors (`VAD` tree), handle table pointer, and `Protection` level (PPL).
+  - `ETHREAD` (wraps `KTHREAD`): thread ID, execution state, kernel/user stack pointers, scheduling priority, and `KAPC_STATE` (APC queues).
+- **User Mode (mapped in process memory):**
+  - `PEB` (Process Environment Block): `ImageBaseAddress`, `Ldr` (loaded DLL doubly linked lists), `ProcessParameters` (command line, environment variables), and `BeingDebugged` flag.
+  - `TEB` (Thread Environment Block): last error value, TLS slots, stack limits, and pointer back to the owning `PEB`.
+
+Because `PEB` resides in **user-mode writable memory**, fields like command line or module lists can be modified or inspected by the process itself—whereas `EPROCESS` and the VAD tree live exclusively in kernel memory and serve as ground truth for defenders.
+
+---
+
+## Object Manager, Handles & Access Control
+
+Windows represents nearly every kernel resource—files, processes, threads, registry keys, mutexes, tokens, and section objects—as a typed **kernel object** managed by the Object Manager (`Ob*` routines).
+
+User-mode processes never hold raw kernel pointers. Instead, they request an opaque **handle** (an index into the process's private kernel-managed handle table). Each handle entry stores:
+1. Pointer to the underlying kernel object.
+2. **Granted access mask** (e.g., `PROCESS_VM_READ`, `THREAD_SET_CONTEXT`).
+
+When a handle is opened, the **Security Reference Monitor (SRM)** compares:
+- The caller's **Access Token** (user SID, group SIDs, privileges, integrity level).
+- The target object's **Security Descriptor** (owner, group, and Discretionary Access Control List / `DACL`).
+
+If allowed, the kernel records the granted access mask in the handle table; subsequent API calls check only that cached mask, which is why handle-stripping via `ObRegisterCallbacks` occurs during handle creation/duplication rather than every read/write.
+
+---
+
+## System Call Transition (`syscall`)
+
+Every user-to-kernel service request passes through a tiny stub in `ntdll.dll`:
+
+```text
+mov r10, rcx             ; kernel syscall convention expects arg1 in r10
+mov eax, <SSN>           ; System Service Number (e.g., NtAllocateVirtualMemory)
+syscall                  ; CPU transitions Ring 3 -> Ring 0 (RIP = MSR_LSTAR)
+ret
+```
+
+Inside Ring 0, `KiSystemCall64` validates the SSN against the **System Service Descriptor Table (SSDT)**, copies user arguments safely onto the kernel stack, and dispatches to the real `Nt*` implementation inside `ntoskrnl.exe`. Direct-syscall and indirect-syscall offensive techniques exist specifically to bypass user-mode hooks placed inside those `ntdll.dll` stubs.
+
+---
+
+## Telemetry & Security Foundations
+
+Security monitoring relies on three primary OS-level telemetry pipelines:
+
+- **Kernel Callbacks:** `PsSetCreateProcessNotifyRoutineEx` (process creation), `PsSetCreateThreadNotifyRoutine` (thread creation), `PsSetLoadImageNotifyRoutine` (image/DLL loads), `ObRegisterCallbacks` (handle opens/duplications), and `CmRegisterCallbackEx` (registry activity).
+- **ETW (Event Tracing for Windows):** High-throughput structured event streams emitted by kernel and user providers—notably `Microsoft-Windows-Threat-Intelligence` (restricted to PPL-protected anti-malware consumers) for cross-process injection APIs.
+- **Filesystem Minifilters & WFP:** Filter Manager (`FltMgr.sys`) intercepts file I/O; Windows Filtering Platform (`WFP`) inspects network traffic.
+
+Generating an event is distinct from detecting malicious intent: defenders correlate multiple telemetry streams (e.g., `OpenProcess` handle mask + unbacked `MEM_PRIVATE` executable region + suspicious parent/child lineage) to build high-confidence detections.
 
 ---
 
 ## Series Roadmap
 
-The exact roadmap may evolve over time, but topics will generally include:
-
-1. Windows Architecture
-2. [Processes and Threads](/blog/processes-vs-programs/)
-3. Virtual Memory
-4. PE File Format
-5. [DLL Loading](/blog/dll-hijacking/)
-6. Windows Object Manager
-7. Access Tokens
-8. Security Descriptors
-9. [Native API](/blog/win32-api-vs-native-api/)
-10. Process Injection
-11. [Process Hollowing](/blog/process-hollowing/)
-12. Windows Security Mechanisms
+1. **Part 0 (this article):** Windows Architecture, Processes & Security Boundaries
+2. **Part 1:** [APC Injection: Alertable Threads, KAPC Internals & QueueUserAPC](/blog/apc-injection/)
+3. [Processes vs Programs: Inside the Windows Execution Model](/blog/processes-vs-programs/)
+4. [Win32 API vs Native API: Crossing the User/Kernel Boundary](/blog/win32-api-vs-native-api/)
+5. [DLL Hijacking & Search Order Abuse](/blog/dll-hijacking/)
+6. [Why Attackers Love LSASS.exe](/blog/lsass-deep-dive/)
+7. [Process Hollowing from First Principles](/blog/process-hollowing/)
+8. [BYOVD Explained: Signed Drivers & Kernel Abuse](/blog/byovd-explained/)
 
 ---
 
-## Learning Approach
+## References
 
-This series emphasizes understanding over memorization.
-
-For every concept we'll answer questions such as:
-
-- Why does Windows work this way?
-- What problem does this solve?
-- How do attackers abuse it?
-- How do defenders detect it?
-
-By the end of the series, you'll have a much deeper understanding of Windows internals and how that knowledge applies to modern offensive and defensive security.
-
-Let's begin.
+- Microsoft Learn — [Windows Architecture Overview](https://learn.microsoft.com/en-us/windows-hardware/drivers/gettingstarted/user-mode-and-kernel-mode)
+- Microsoft Learn — [Virtualization-Based Security (VBS) & Credential Guard](https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/)
+- Microsoft Learn — [Event Tracing for Windows (ETW)](https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing)
+- Pavel Yosifovich, Alex Ionescu, Mark Russinovich, David Solomon — *Windows Internals, Part 1 & Part 2* (7th Edition)
+- Microsoft Learn — [Object Manager & Handles](https://learn.microsoft.com/en-us/windows/win32/sysinfo/object-categories)
