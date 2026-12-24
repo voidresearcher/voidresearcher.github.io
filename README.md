@@ -5,7 +5,7 @@ Static security research blog and offensive tooling archive for **Nimesh Nakum**
 ## Features
 
 - **Technical Research Blog**: 13 long-form write-ups on Windows Internals, Reflective DLL Injection, BYOVD, Process Hollowing, LSASS, APC Injection, Kerberoasting/AS-REP Roasting, and Active Directory authentication with search, category filtering, reading progress, sticky Table of Contents, and copyable dual-theme code blocks.
-- **Offensive Security Playbook**: Complete 12-chapter sequential curriculum covering Reconnaissance, Service Attacks, Web Exploitation, Privilege Escalation, Credentials, Pivoting, Active Directory, EDR Evasion, and Red Team Ops.
+- **Offensive Security Playbook**: Complete 17-chapter structured curriculum covering scoping and reconnaissance, service and web exploitation, privilege escalation, credentials, pivoting, Active Directory, EDR evasion, persistence/C2, phishing/social engineering, cloud and container red teaming, engagement management/reporting/purple teaming, wireless/physical/hardware testing, and vulnerability research/fuzzing.
 - **Labs & Walkthroughs**: 6 practical HTB/Active Directory lab walkthroughs paired with isolated VM/Docker lab topologies.
 - **Interactive Blueprint Diagram Plates**: Drafting dot-grid canvas with sage-tinted box/arrow glyphs, `Copy` button, and full-screen Lightbox viewer (`Expand` / `Esc`) for ASCII diagrams, topologies, and technical figures.
 - **Offensive Tooling & Research Briefs**: Architectural dossiers for **SWATH**, **ReflexionX**, **Windows Kernel Internals Lab**, and the **WinTrace** research track.
@@ -21,7 +21,7 @@ Static security research blog and offensive tooling archive for **Nimesh Nakum**
 │   ├── components/                # Reusable Astro UI components
 │   ├── content/
 │   │   ├── blog/                  # Technical write-ups (Markdown/MDX)
-│   │   ├── playbook/              # 12-chapter offensive security curriculum
+│   │   ├── playbook/              # 17-chapter offensive security curriculum
 │   │   ├── labs/                  # 6 HTB / Active Directory walkthroughs
 │   │   ├── projects/              # Tool & lab architecture dossiers
 │   │   └── research/              # Research domain briefs

@@ -1,7 +1,7 @@
 # Void Researcher — Source-Integrity Audit
 
 Last updated: 2026-12-24
-Audited commits: `42f66c2` (Batch 1), `95040d9` (Batch 2), `6796fc6` (Batch 3), `3ce742b` (Batch 4), `5461c43` (HOW/WHY internals pass).
+Audited commits: `42f66c2` (Batch 1), `95040d9` (Batch 2), `6796fc6` (Batch 3), `3ce742b` (Batch 4), `5461c43` (HOW/WHY internals pass). Prior expansion baseline: `b3361f5`; the current 17-chapter Playbook expansion is built on `b3361f5` and tracked in `EDITORIAL_AUDIT.md` / `CONTENT_INVENTORY.md`.
 
 ---
 
@@ -45,7 +45,7 @@ Audited commits: `42f66c2` (Batch 1), `95040d9` (Batch 2), `6796fc6` (Batch 3), 
 | Collection | Primary Basis | Notes on Theoretical vs. Experimental Content |
 |---|---|---|
 | `src/content/blog/` (13 articles) | [1] Original notes + [2] MS/RFC/MITRE specs + [3] diagrams & structs | Preserved author's original captures (e.g., `kerberoasting-and-asrep-roasting.md` explicitly flags mixed `HACKYCORP`/`INLANEFREIGHT` lab captures). C structs & asm stubs are reference/educational examples, not newly executed exploit logs. |
-| `src/content/playbook/` (12 chapters) | [1] Vault notes + [2] tool CLI specs + [3] methodology | Commands use generic placeholders (`<TARGET_IP>`, `<DC_IP>`, `<USER>`) and are labeled as reference syntax rather than live output. |
+| `src/content/playbook/` (17 chapters) | [1] Vault notes + [2] tool CLI specs/primary docs + [3] methodology | Commands use generic placeholders (`<TARGET_IP>`, `<DC_IP>`, `<USER>`) and are labeled as reference syntax rather than live output. New chapters 13–17 explicitly frame authorized/lab scope, legal/safety constraints, and unexecuted command/reference content. |
 | `src/content/labs/` (6 walkthroughs) | [1] Author's HTB notes + [2] CVE/protocol specs + [3] remediation | `devhub.md` keeps all original walkthrough sections intact with redacted secrets. `active`, `forest`, `sauna`, `reactor`, and `bedside` combine public HTB chain mechanics with placeholder IPs and verified CVEs. |
 | `src/content/research/` (6 briefs) | [1] Audited repos & blogs + [2] specs | Summaries reflect only verified code/modules in the linked repositories. |
 | `src/content/projects/` (3 public + 1 restricted) | [1] Direct repository audits | `swath.md` explicitly documents the 19-module vs "31 tools" README discrepancy. `wintrace.md` remains restricted/unpublished. |
@@ -64,6 +64,9 @@ Audited commits: `42f66c2` (Batch 1), `95040d9` (Batch 2), `6796fc6` (Batch 3), 
 8. **Research Brief “lab-verified” Metadata**: Several `src/content/research/*.md` files carry frontmatter `status: "lab-verified"` from the author/repository phase. This pass verified code/document structure and mechanics statically but did not capture new WinDbg/Sysmon/browser traces; metadata is preserved rather than silently re-labelled.
 9. **Authenticated/Live Command Outputs**: Playbook and many lab/tool commands use placeholders (`<TARGET_IP>`, `CONNECTION_IP`, `corp.local`) and were reviewed against documentation/known syntax, not executed against live targets in this environment.
 10. **Mixed / Ambiguous Preserved Captures**: `kerberoasting-and-asrep-roasting.md` preserves both `HACKYCORP` and `INLANEFREIGHT` account outputs; `sauna.md` preserves an AS-REP hash prefix whose etype ambiguously conflicts with legacy Hashcat mode guidance. Both are explicitly annotated rather than rewritten into fabricated single transcripts.
+11. **Playbook Command Syntax & Tool Versions**: All 17 Playbook chapters use reference syntax (or preserved lab notes) with placeholders. No live Windows/Linux/AD/cloud/Kubernetes/phishing/wireless/hardware/fuzzing run was performed for the expansion; version-sensitive flags, ESC families, CVEs, and API behavior must be revalidated against current releases in an authorized lab.
+12. **Cloud/Human/Physical/Research Chapters Are Methodology + Reference-Backed**: Chapters 13–17 contain no newly captured campaign, tenant, cluster, badge/RF, firmware, crash, or exploit evidence. They provide defensible workflows, tool references, safety/authorization boundaries, detection/hardening guidance, and lab exercises; outcomes remain untested here.
+13. **External Link Reachability vs Content Verification**: HTTP checks confirm most linked pages resolve, but each link’s full content was not re-read exhaustively in this pass. Official docs and primary references can change; re-check before relying on exact commands/flags or standard clauses.
 
 ---
 
@@ -95,10 +98,24 @@ Baseline audited commit: `0f3b6da`. Review changes committed in `c032f9d` (site/
 
 ### External URL Validation Snapshot
 
-- Extracted **128 unique URLs** from 41 Markdown bodies and frontmatter fields.
-- **118 returned HTTP 200** to scripted requests.
-- **10 returned HTTP 403** bot-protection responses: 8 Medium author-mirror URLs and 2 W3C URLs (`CSP3`, `Trusted Types`). W3C CSP3 and a Medium sample were successfully fetched with alternate browser-style retrieval, confirming they are live; Medium mirrors remain preserved author links without individual scripted dereference.
-- Earlier 404/400 link issues (Restricted Admin, HackTricks, kernel memory-management, process-mitigation-policies, escaped NTLM URL) were fixed before the final snapshot.
+**Latest pass (after 17-chapter Playbook expansion):**
+- Extracted **307 unique external Markdown links** from the 46 content files (fenced code/inline code excluded; parentheses balanced).
+- **305 returned HTTP 200** to scripted requests.
+- **2 returned HTTP 403** bot-protection responses: `https://www.cobaltstrike.com/` and `https://www.iso.org/standard/27001.html`. Both are official vendor/standards sites and remain as primary references; no 404, DNS, or connection failures remain.
+- Fixed broken/outdated links encountered during this pass: ProjectDiscovery `tlsx` docs, `radamsa` repo, Microsoft device-control USB/DMA pages, CISA phishing-resistant MFA page, PTES/MITRE Engenuity dead sites, aircrack-ng site, FCC→eCFR, and missing Sliver docs trailing slash.
+
+**Earlier snapshot (before expansion; historical):**
+- 128 unique URLs; 118 HTTP 200; 10 HTTP 403 bot-protection (8 Medium author mirrors, 2 W3C specs). W3C CSP3 and a Medium sample confirmed via alternate fetching; earlier 404/400 issues were fixed before that snapshot.
+
+---
+
+## Playbook Expansion Primary-Source Verification (2026-12-24)
+
+- **Certipy / AD CS:** cloned/read local Certipy wiki ESC reference; ESC1–ESC17 coverage added, including ESC17 (enrollee-supplied subject for server authentication) and ESC15 = `CVE-2024-49019` (“EKUwu”). ESC details noted as version-dependent.
+- **Pivoting/C2 docs:** verified current Ligolo-ng syntax (`interface_create`, `session`, `tunnel_start`, `interface_add_route`, `listener_add`/`listener_list`/`listener_stop`), Sliver command families (`generate`, `socks5 add`, `portfwd add --remote`, `pivots tcp`, `mtls`/`http` listeners), and Mythic 4.x Docker/`mythic-cli` deployment model. Corrected/dropped unsupported examples (e.g., removed `impacket-smbbexec` typo; used conservative C2 commands with `help` caveats).
+- **Protocol/core references:** RFC 4757/4120 key usages; Hashcat modes (including WPA 22000); Windows SMB signing defaults; HVCI/VBS/Credential Guard limits; `Nt*`/`Zw*` and `PreviousMode`; `_PS_PROTECTION` semantics; SPF/DKIM/DMARC RFCs 7208/6376/7489; TLS 1.3 RFC 8446.
+- **Safety and scope:** every operational chapter includes authorized-use boundaries and lab framing; new phishing/cloud/physical/wireless/research content explicitly forbids unauthorized testing, real-data harm, RF jamming, uncontrolled malware/exploit use, and unapproved real-user campaigns.
+- **No fabricated evidence:** no new screenshots, captures, victim credentials, scan outputs, telemetry, CVE discoveries, or exploit successes were added; all commands/structures are reference or explanatory content unless clearly tied to original preserved notes.
 
 ---
 
@@ -121,18 +138,23 @@ Editorial ratings live in `EDITORIAL_AUDIT.md`; this table focuses on source int
 | `blog/processes-vs-programs.md` | Author notes + Windows Internals | Compact; lab capture minimal/not re-run |
 | `blog/win32-api-vs-native-api.md` | Author notes + Microsoft Learn Nt/Zw | SSNs/binary examples qualified as build-specific; no fresh disassembly |
 | `blog/windows-internals-introduction.md` | Author notes + Microsoft Learn + Windows Internals | Primer; no live lab claims added |
-| `playbook/01-reconnaissance-and-enumeration.md` | Author vault notes + tool docs | Reference placeholder commands; not live-tested |
-| `playbook/02-service-and-protocol-attacks.md` | Author notes + Microsoft Learn + tool docs | SMB defaults version/SKU-qualified; commands not live-tested |
-| `playbook/03-web-application-exploitation.md` | Author notes + W3C/OWASP/CWE | Compact per-class depth; payload/output behavior not re-tested |
-| `playbook/04-initial-access-and-file-transfers.md` | Author notes + tool docs | Reference syntax; version-specific shell/transfer behavior not re-tested |
-| `playbook/05-windows-privilege-escalation.md` | Author notes + Microsoft Learn + tool docs | Patch-level sensitivity; commands not live-tested |
-| `playbook/06-linux-privilege-escalation.md` | Author notes + GTFOBins/HackTricks docs | No live Linux target test; URLs validated after update |
-| `playbook/07-credential-harvesting-and-cracking.md` | Author notes + Microsoft Learn + Hashcat/Impacket | Broad/compact per secret store; commands not re-run |
-| `playbook/08-lateral-movement-and-pivoting.md` | Author notes + Microsoft Learn + tool docs | Reference patterns; detection depends on environment; link fixed |
-| `playbook/09-active-directory-architecture-and-enumeration.md` | Author notes + Microsoft Learn/OpenSpecs | Commands reference-only; SQL/AD enumeration impact depends on target |
-| `playbook/10-active-directory-attacks-and-abuse.md` | Author notes + SpecterOps/Certipy + Microsoft Learn | AD CS ESC families evolve; Shadow Credentials/UnPAC behavior configuration-dependent |
-| `playbook/11-av-edr-evasion-and-windows-tradecraft.md` | Author notes + Microsoft Learn + MITRE | No product-specific EDR lab validation; explicitly framed as non-universal |
-| `playbook/12-red-team-persistence-c2-and-opsec.md` | Author notes + Microsoft Learn + MITRE | Reference-only; cleanup/deconfliction requirements stressed; no live AD/C2 test |
+| `playbook/01-reconnaissance-and-enumeration.md` | Author vault notes + tool docs + RFCs | Expanded scoping/OSINT/scan/web/JS/API recon; placeholder reference commands; not live-tested |
+| `playbook/02-service-and-protocol-attacks.md` | Author notes + Microsoft Learn + tool docs | SMB defaults version/SKU-qualified; expanded service inventory/checks; commands not live-tested |
+| `playbook/03-web-application-exploitation.md` | Author notes + W3C/OWASP/CWE + tool docs | Expanded per-class mechanics (SQLi/NoSQL/XSS/CSP/SSRF/XXE/desync/auth/API/GraphQL/logic/race/cache/WAF); payload/output behavior not re-tested |
+| `playbook/04-initial-access-and-file-transfers.md` | Author notes + tool docs + Microsoft Learn | Expanded shell/execution/payload/transfer/egress cookbook and telemetry; version-specific behavior not re-tested |
+| `playbook/05-windows-privilege-escalation.md` | Author notes + Microsoft Learn + tool docs | Expanded privilege/token/Potato/service/ACL/credential/kernel boundaries; patch-level sensitivity; commands not live-tested |
+| `playbook/06-linux-privilege-escalation.md` | Author notes + GTFOBins/HackTricks docs + tool docs | Expanded sudo/caps/SUID/cron/systemd/kernel/container paths; no live Linux target test; URLs updated |
+| `playbook/07-credential-harvesting-and-cracking.md` | Author notes + Microsoft Learn + Hashcat/Impacket/John docs | Expanded extraction/relay/cracking matrix and Hashcat modes/rules; commands not re-run |
+| `playbook/08-lateral-movement-and-pivoting.md` | Author notes + Microsoft Learn + tool docs | Expanded remote-exec/tunnels/double-pivot/telemetry; Sliver/Ligolo-ng syntax updated; detection depends on environment |
+| `playbook/09-active-directory-architecture-and-enumeration.md` | Author notes + Microsoft Learn/OpenSpecs + BloodHound/NetExec docs | Expanded AD structure/partitions/LDAP/tool cookbook/ADCS/trust/BloodHound edges; commands reference-only |
+| `playbook/10-active-directory-attacks-and-abuse.md` | Author notes + Certipy/SpecterOps + Microsoft Learn + MITRE | Expanded Kerberos/ACL/ADCS ESC1–ESC17/relay/trust/DCSync/DCShadow; ESC families evolve; Shadow Credentials/UnPAC configuration-dependent |
+| `playbook/11-av-edr-evasion-and-windows-tradecraft.md` | Author notes + Microsoft Learn + MITRE + detection tooling docs | Expanded internals/Sysmon-event map/ETW-AMSI/detection engineering/hardening controls; no product-specific EDR lab validation; non-universal framing |
+| `playbook/12-red-team-persistence-c2-and-opsec.md` | Author notes + Microsoft Learn + MITRE + Sliver/Mythic/Cobalt Strike docs | Expanded Windows/Linux/cloud/K8s persistence, C2 reference syntax, redirectors/OPSEC, cleanup; no live AD/C2 test |
+| `playbook/13-phishing-social-engineering-and-human-layer-attacks.md` | MITRE + Microsoft Learn/Entra + RFC 7208/6376/7489 + GoPhish/Evilginx/CISA docs | New chapter; reference campaigns/templates only, no real employee campaign; session/MFA/legal limits qualified |
+| `playbook/14-cloud-hybrid-identity-and-container-red-teaming.md` | AWS/Azure/GCP/K8s/Microsoft Learn docs + ROADtools/AADInternals/AzureHound/Pacu/ScoutSuite/Prowler/CloudFox docs | New chapter; reference commands only, no live tenant/account/cluster tested; requires authorized scope and current-version checks |
+| `playbook/15-engagement-management-reporting-and-purple-teaming.md` | MITRE ATT&CK/CTID + NIST SP 800-115 + CVSS/EPSS/CISA KEV + Atomic/Caldera/Sigma docs | New chapter; methodology/templates/test cards only, not exercised in a live engagement here |
+| `playbook/16-wireless-physical-and-hardware-red-teaming.md` | Wi-Fi Alliance/IEEE/NIST + aircrack-ng/hcxtools/hashcat/eaphammer/Proxmark3/bettercap/kismet + USB/DMA/MITRE docs | New chapter; no live RF/physical/badge/USB testing; strict legal/RF/physical safety boundaries included |
+| `playbook/17-vulnerability-research-fuzzing-and-exploit-development.md` | CVE/NVD/CVSS + AFL++/libFuzzer/honggfuzz/boofuzz/radamsa + Ghidra/radare2/pwndbg/pwntools/Semgrep/CodeQL/capa/BinDiff docs | New chapter; no live fuzzing/crash/exploit discovery performed; reference/lab-oriented methodology |
 | `labs/active.md` | Author HTB notes + MS14-025/SMB/Kerberos docs | Original values redacted/placeholder; not re-run |
 | `labs/bedside.md` | Author HTB notes + verified CVEs/NVD/Advisories | Exact vulnerable package versions not archived; flagged |
 | `labs/devhub.md` | Author preserved 42-section walkthrough | Secrets redacted; alternate `PATH` vector untested |
@@ -157,9 +179,9 @@ Editorial ratings live in `EDITORIAL_AUDIT.md`; this table focuses on source int
 - **Environment blocker:** `node` v20.19.5 exists at `/usr/bin/node`, but `npm`, `npx`, `bun`, `deno`, and `node_modules` are absent. `corepack npm --version` fails while fetching `https://registry.npmjs.org/npm/latest`.
 - **Consequences:** `npm run check` (Astro/Zod/TS validation) and `npm run build` could not be run. Schema/type correctness was approximated with YAML/frontmatter checks against `src/content.config.ts`; Astro rendering/integration must still be verified by CI or a machine with registry access.
 - **Completed static checks:**
-  - `python3` + PyYAML: 41/41 Markdown frontmatter parsed successfully; required fields and enum values checked per collection.
+  - `python3` + PyYAML: 46/46 Markdown frontmatter parsed successfully; required fields and enum values checked per collection.
   - Heading hierarchy: 0 jumps (H4-under-H2 jumps in `metasploit-post-exploitation.md` and `devhub.md` fixed).
   - Internal routes/links/images + frontmatter assets/`relatedLinks`: 0 missing targets.
-  - External URL snapshot: 118/128 HTTP 200; 10 bot-protection 403s documented and spot-checked with alternate retrieval.
+  - External URL snapshot: 305/307 HTTP 200; 2 bot-protection 403s documented (Cobalt Strike, ISO standard page); no 404/timeout failures.
   - `git diff --check`: clean.
 - **Required release step:** run `npm install`, `npm run check`, `npm run build`, and browser QA for TOC/lightbox/mobile layout once dependencies are available; then update this audit with the resulting build status.
